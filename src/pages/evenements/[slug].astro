@@ -352,10 +352,21 @@ const jsonLd = nodes.length === 1
     <dt>Organisé par</dt>
     <dd>
       {organizer?.name ?? '—'}
+      {/* A NEW TAB, like the map link above, 2026-12-02. These leave the site
+          for somewhere the organizer owns, and a reader following one has not
+          finished with the event page.
+
+          noopener and NOT noreferrer, which is where this differs from the
+          map link deliberately: Google does not need to know which event page
+          sent a visitor, but an organizer does -- the referrer is how they
+          see that the agenda is sending them traffic, and that is the whole
+          argument for putting an event on it. */}
       {organizer && socialLinks(organizer).length > 0 && (
         <span class="social">
           {socialLinks(organizer).map((l) => (
-            <a href={l.href} rel="noopener">{l.label}</a>
+            <a href={l.href} target="_blank" rel="noopener"
+               aria-label={`${l.label} de ${organizer.name} — nouvel onglet`}
+            >{l.label}</a>
           ))}
         </span>
       )}
@@ -397,8 +408,11 @@ const jsonLd = nodes.length === 1
     </section>
   )}
 
+  {/* Also a new tab: a signup form is a detour, and losing the event page
+      behind it means losing the address and the price while filling it in. */}
   {e.signup_url && !cancelled && (
-    <a class="cta" href={e.signup_url} rel="noopener">S'inscrire</a>
+    <a class="cta" href={e.signup_url} target="_blank" rel="noopener"
+       aria-label="S'inscrire — nouvel onglet">S'inscrire</a>
   )}
 </Layout>
 
