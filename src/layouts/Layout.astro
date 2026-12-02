@@ -135,7 +135,14 @@ const og = image ?? {
             node that precedes an element, so the newline here does NOT
             collapse to one and the sentence rendered as "événement ?Proposez". */}
         Vous organisez un événement ?{' '}
-        <a href="https://editor.nissartango.fr/aide/">Proposez-le à l'agenda</a> —
+        {/* A NEW TAB, like the outbound links on an event page, 2026-12-02.
+            Our own subdomain, but a SEPARATE DEPLOYMENT with its own CSP and
+            its own sign-in -- not the next page of this site, and somebody
+            sent to the guide from the footer has not finished reading the
+            agenda. noopener and not noreferrer: ours to ours. */}
+        <a href="https://editor.nissartango.fr/aide/" target="_blank" rel="noopener"
+           aria-label="Proposez-le à l'agenda — nouvel onglet"
+        >Proposez-le à l'agenda</a> —
         c'est gratuit, et vous gardez la main sur votre fiche.
       </p>
     </footer>
