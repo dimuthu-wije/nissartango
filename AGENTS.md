@@ -85,14 +85,38 @@ event somebody travels to; a marathon and an encuentro are the opposite, and on
 this coast people come from Italy for exactly those. Zero rows carried `demo`,
 measured before the push rather than assumed — and `add constraint` validates,
 so a row that did would have failed loudly instead of leaving a table its own
-CHECK forbids. The eight legal values are now:
-
-    cours  practica  milonga  stage  festival  marathon  encuentro  soiree
+CHECK forbids. That migration left eight values.
 
 That migration also proved there is **no clean deployment order** when one
 statement both removes and adds a value — see its header, which said there was
 until it was corrected. Editor first was chosen arbitrarily; the two were run
 back to back and the window was seconds.
+
+**`spectacle` and `concert` joined on 2026-12-03** (`20261203120000`), making
+the ten legal values:
+
+    cours  practica  spectacle  concert  milonga
+    stage  festival  marathon   encuentro  soiree
+
+Both were being written into a title because the only field that could hold
+them said `soiree` — a value that means an evening of social dancing whose
+style is not tango — so a concert's badge read "Soirée". **They are not `demo`
+returning**, and that is the line to hold when one is used: a demonstration is
+three minutes inside a milonga and the evening is still a milonga, whereas a
+spectacle or a concert is the event somebody bought a seat for. A milonga with
+a demo keeps one format.
+
+They sit BEFORE `milonga` in the order, which is the badge reading order and
+therefore a decision: `Spectacle · Milonga` is a theatre at 20:00 and dancing
+after, in the order it happens, while `Milonga · Spectacle` would read as a
+demo during a milonga. `tests/format.test.js` asserts both orderings collapse
+to the first.
+
+**This one HAS a clean deployment order**, unlike the migration above, and the
+difference is exactly why that header had to be corrected: adding a value
+breaks nothing in a deployed editor that does not offer it yet, so it is
+AGENTS.md's ordinary **migration first, editor second**. Only a statement that
+also removes a value has no safe order.
 
 `formats` is `not null`, constrained by `events_formats_known` (containment, not
 an enum — see the comment in `20260930120000`) and bounded at three. The labels

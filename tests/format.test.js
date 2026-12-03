@@ -77,13 +77,36 @@ test('soiree exists, and every label is non-empty', () => {
 });
 
 test('FORMATS matches the database CHECK, exactly', () => {
-  // The list 20261012120000 leaves in place: demo removed, marathon and
-  // encuentro added. If the two ever
-  // disagree the editor offers a checkbox the database refuses, and the
-  // refusal surfaces as a 400 with no explanation on screen.
+  // The list 20261203120000 leaves in place: marathon and encuentro from
+  // 20261012120000, which also removed demo, plus spectacle and concert. If
+  // the two ever disagree the editor offers a checkbox the database refuses,
+  // and the refusal surfaces as a 400 with no explanation on screen.
+  //
+  // ORDER IS ASSERTED, not just membership, and the test below says why: this
+  // is the sequence a badge list reads in, so moving a value is a visible
+  // change to every page carrying it and not a tidy-up.
   assert.deepEqual(FORMATS.map((f) => f.value),
-    ['cours', 'practica', 'milonga', 'stage', 'festival', 'marathon',
-     'encuentro', 'soiree']);
+    ['cours', 'practica', 'spectacle', 'concert', 'milonga', 'stage',
+     'festival', 'marathon', 'encuentro', 'soiree']);
+});
+
+test('a performance before the dancing reads in that order', () => {
+  // Added 2026-12-03 with spectacle and concert. The pair is the reason they
+  // sit before `milonga` in the table rather than at the end: a theatre at
+  // 20:00 and a milonga after is the evening in the order it happens.
+  //
+  // `Milonga · Spectacle` must therefore be unreachable, whichever order the
+  // boxes were ticked in -- it would read as a demonstration DURING a milonga,
+  // which 20261012120000 removed from this list on purpose and which is still
+  // not a format. The assertion is that ticking them the wrong way round
+  // cannot produce it.
+  assert.equal(formatSummary({ formats: ['spectacle'] }), 'Spectacle');
+  assert.equal(formatSummary({ formats: ['concert'] }), 'Concert');
+  assert.equal(formatSummary({ formats: ['spectacle', 'milonga'] }), 'Spectacle · Milonga');
+  assert.equal(formatSummary({ formats: ['milonga', 'spectacle'] }), 'Spectacle · Milonga');
+  assert.equal(formatSummary({ formats: ['milonga', 'concert'] }), 'Concert · Milonga');
+  // And the sentence form, which is what the meta description carries.
+  assert.equal(formatProse({ formats: ['concert', 'milonga'] }), 'Concert et milonga');
 });
 
 test('the copy exports exactly what the original does', () => {
@@ -94,6 +117,7 @@ test('the copy agrees on every case above', () => {
   const cases = [
     { formats: ['cours', 'soiree'] }, { formats: ['soiree', 'cours'] },
     { formats: ['cours', 'cours'] }, { type: 'practica' },
+    { formats: ['milonga', 'spectacle'] }, { formats: ['concert'] },
     { formats: ['bal'] }, {},
   ];
   for (const e of cases) {

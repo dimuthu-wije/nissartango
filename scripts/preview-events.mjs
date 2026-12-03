@@ -210,6 +210,31 @@ const EVENTS = [
        title: 'Encuentro de la Baie des Anges', starts_at: at(9, 19),
        formats: ['encuentro'], city: 'Nice', location_name: 'Théâtre de Verdure',
        price_full: 0, duration_minutes: 60 }),
+  // SPECTACLE, CONCERT and MARATHON. The first two became legal on
+  // 2026-12-03 (20261203120000); `marathon` had been legal since 2026-10-13
+  // and nothing here carried it, so this fixture covered SEVEN of the eight
+  // formats while AGENTS.md said it covered every one. Measured, not recalled.
+  //
+  // The pair is the row worth looking at: a show at 20:00 and dancing after is
+  // `Spectacle · Milonga`, and format.js puts it in that order whichever way
+  // the boxes were ticked. `Milonga · Spectacle` would read as a demonstration
+  // during a milonga, which is not a format and is not what this is.
+  ev({ slug: `${day(11)}-spectacle-tango-y-nada-mas`,
+       title: 'Tango y nada más — spectacle puis milonga', starts_at: at(11, 20),
+       formats: ['spectacle', 'milonga'], city: 'Nice',
+       location_name: 'Théâtre Francis Gag', location_address: '4 rue Saint-Joseph',
+       price_full: 28, price_member: 22, duration_minutes: 300,
+       payment_methods: ['cb'], signup_url: 'https://example.org/spectacle',
+       organizer_id: org[1] }),      // also crosses midnight
+  ev({ slug: `${day(15)}-concert-orquesta-tipica`,
+       title: 'Concert de l’Orquesta Típica Nizza', starts_at: at(15, 19, 30),
+       formats: ['concert'], city: 'Nice', location_name: 'Conservatoire',
+       price_full: 18, duration_minutes: 90, organizer_id: org[2] }),
+  ev({ slug: `${day(22)}-marathon-de-la-riviera`, title: 'Marathon de la Riviera',
+       starts_at: at(22, 18), formats: ['marathon'], city: 'Antibes',
+       location_name: 'Espace du Fort Carré', price_full: 75,
+       extra_dates: [day(23), day(24)], payment_methods: ['virement'],
+       organizer_id: org[1] }),
   ev({ slug: `${day(13)}-nuit-de-la-milonga`, title: 'La Nuit de la Milonga',
        starts_at: at(13, 22), formats: ['milonga', 'soiree'], city: 'Nice',
        location_name: 'Hôtel Westminster', price_full: 20, duration_minutes: 300,
@@ -317,7 +342,8 @@ mkdirSync(ASSETS, { recursive: true });
 // Last run's placeholders go first. Every run invents new event ids, so the
 // filename changes while the old file stays -- and fetch-content's prune is
 // deliberately OFF under --from-snapshot, which is the only mode that reads
-// this fixture. Seven files for four flyers was the state on 2026-10-17, and
+// this fixture. Seven files for four flyers was the state on 2026-10-17 -- five
+// flyers since 2026-12-03, when the spectacle row joined -- and
 // Astro optimised every one of them into dist/. This only ever removes
 // `preview-*`, so a real flyer downloaded by fetch-content survives.
 const stale = dropPlaceholders();
@@ -325,7 +351,8 @@ if (stale) console.log(`  removed ${stale} placeholder image(s) from the previou
 const TONES = ['#CFC8BE', '#C3BDB4', '#D6CFC5', '#BDB6AC'];
 let toned = 0;
 for (const e of EVENTS) {
-  if (!['stage-mauro', 'festival-tango', 'nuit-de-la-milonga', 'encuentro'].some((k) => e.slug.includes(k))) continue;
+  if (!['stage-mauro', 'festival-tango', 'nuit-de-la-milonga', 'encuentro',
+        'spectacle'].some((k) => e.slug.includes(k))) continue;
   // The name fetch-content would give it. That script derives image_file from
   // image_path by flattening, and SKIPS the download when the file is already
   // on disk -- so writing it under exactly that name makes the fixture satisfy

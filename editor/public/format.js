@@ -13,6 +13,14 @@
 // was stored as a `milonga`, and its page said so to a reader. "Milonga" is
 // what a tango social evening is called, not what any social evening is.
 //
+// `spectacle` and `concert` arrived on 2026-12-03 (20261203120000) and are
+// NOT `demo` returning. A demonstration is three minutes inside a milonga and
+// the evening is still a milonga; a spectacle or a concert is the event
+// somebody bought a seat for. Until then both were filed as `soiree`, which
+// means an evening of social dancing that is not tango -- so the badge said
+// "Soirée" above a title saying "Concert", and the one field that is supposed
+// to answer what happens answered something else.
+//
 // THE DANCE STYLE IS NOT HERE. It is in every such event's title, and a
 // `dance` field only earns its keep when something filters on it. Two axes in
 // one column is the mistake being undone; adding a third column nothing reads
@@ -27,6 +35,8 @@
 export const FORMAT_LABELS = {
   cours: 'Cours',
   practica: 'Practica',
+  spectacle: 'Spectacle',
+  concert: 'Concert',
   milonga: 'Milonga',
   stage: 'Stage',
   festival: 'Festival',
@@ -47,7 +57,11 @@ const ORDER = Object.keys(FORMAT_LABELS);
  * CANONICAL ORDER, NOT STORED ORDER, so "Soirée · Cours" can never appear:
  * ticking boxes in an arbitrary sequence must not change how the page reads.
  * The table above is ordered so the common pairs come out chronologically —
- * `Cours · Soirée`, `Practica · Milonga`.
+ * `Cours · Soirée`, `Practica · Milonga`, `Spectacle · Milonga`. That last
+ * one is why the two performance values sit before `milonga` and not at the
+ * end: a show at 20:00 and dancing after is the evening in order, while
+ * `Milonga · Spectacle` would read as a demo during a milonga, which is a
+ * different thing and deliberately not a format.
  *
  * NO LONGER FALLS BACK TO `type`. It did for one day: 20261001120000 left
  * `formats` nullable while the previously-deployed editor still wrote only
