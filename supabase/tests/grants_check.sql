@@ -43,8 +43,20 @@ with checks as (
 
   -- ---- what editors may call ----------------------------------------------
   union all
+  -- add_organizer_member and organizer_member_emails were added by
+  -- 20261003120000 and granted to authenticated there deliberately: they are
+  -- what the organizer page's Membres section calls, and they exist because
+  -- making somebody a member otherwise cost three SQL statements and a
+  -- dashboard lookup (organizer_members.user_id references auth.users, which
+  -- PostgREST cannot see).
+  --
+  -- THIS LIST WAS STALE FOR TWO MONTHS and nobody knew, because the first
+  -- run after that migration was 2026-12-03. It is the second time this exact
+  -- file has gone out of date the day a migration was written -- see the
+  -- header of scripts/check-db.sh, which records the first. When a migration
+  -- grants EXECUTE on something new, this line is part of the migration.
   select 3, 'authenticated: executable functions',
-         'approve_event is_admin is_event_member is_member is_owner mark_reviewed reject_event slugify uuid_or_null',
+         'add_organizer_member approve_event is_admin is_event_member is_member is_owner mark_reviewed organizer_member_emails reject_event slugify uuid_or_null',
          coalesce(string_agg(distinct routine_name, ' ' order by routine_name), 'none')
     from information_schema.role_routine_grants
    where grantee = 'authenticated' and specific_schema = 'public'

@@ -19,19 +19,56 @@
 export interface NavItem {
   href: string;
   label: string;
+  /**
+   * A SECTION this entry jumps to, which may not be on the page.
+   *
+   * An entry pointing at `/#evenements` is a broken link on any build where
+   * the agenda has nothing to put in that section: index.astro renders it
+   * under `later.length > 0`, so with one event in the database there is no
+   * `id="evenements"` and the menu item silently scrolls to the top instead.
+   *
+   * MEASURED LIVE, 2026-12-03, not predicted: the served home page carried
+   * `/#evenements` in the nav and no matching id anywhere in the document.
+   * It had been that way since the entry was added.
+   */
+  needsSection?: string;
 }
 
 /* Évènements is a SECTION of the agenda, not a page, so its entry is a
- * fragment. verify-build check 8 strips #... before resolving, so it is
- * checked as `/` and passes; isCurrent never matches it, which is correct --
- * a section is not a page and should not be marked as the current one.
+ * fragment. isCurrent never matches it, which is correct -- a section is not
+ * a page and should not be marked as the current one.
+ *
+ * THE FRAGMENT USED TO BE DESCRIBED AS SAFE HERE because "verify-build check
+ * 8 strips #... before resolving, so it is checked as `/` and passes". That
+ * sentence was true and was the hole: passing a check that had stopped
+ * looking is not the same as working, and the link was dead on the live site
+ * for as long as it existed. check 8c now resolves the fragment itself, and
+ * navFor() below stops the entry being emitted when the section is absent.
  *
  * Order follows the page: the two blocks of the agenda, then the archive. */
 export const NAV: NavItem[] = [
   { href: '/', label: 'Agenda' },
-  { href: '/#evenements', label: 'Évènements' },
+  { href: '/#evenements', label: 'Évènements', needsSection: 'evenements' },
   { href: '/archives/', label: 'Archives' },
 ];
+
+/**
+ * The entries to render, given the sections this build actually emitted.
+ *
+ * A fragment entry is dropped when its target is not there. Hiding it beats
+ * the alternatives: pointing it at a page that does not exist is a 404, and
+ * leaving it in place is a menu item that does nothing, which is worse than
+ * one that is absent because it looks like the site is broken rather than
+ * like the agenda is quiet.
+ *
+ * Keyed by NAME and not by href so the two cannot drift -- the filter does
+ * not need to know how the link is spelled, which is what would have to be
+ * duplicated here otherwise.
+ */
+export function navFor(sections: Iterable<string>): NavItem[] {
+  const present = new Set(sections);
+  return NAV.filter((i) => !i.needsSection || present.has(i.needsSection));
+}
 
 /**
  * Whether a nav entry describes the page being rendered.

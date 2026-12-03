@@ -518,6 +518,68 @@ for (const [source, raw] of emitted) {
 }
 if (!redirecting) ok(`${checked} internal URL(s) emitted, every one served directly`);
 
+// 8c. Every FRAGMENT a link points at must exist in the page it resolves to.
+//
+//     Check 8 strips `#...` before resolving, deliberately -- a fragment is
+//     not part of what the server routes on, so `/#evenements` is checked as
+//     `/` and passes. That is correct as far as it goes, and it is also a
+//     hole: src/data/nav.ts carried `/#evenements` while the home page had no
+//     such id, because index.astro only emits that section when there is
+//     something to put in it. With one event in the database the menu item
+//     scrolled to the top of the page and nothing anywhere said so.
+//
+//     Measured on the LIVE site 2026-12-03, not in a fixture: the deployed
+//     nav had the link and the deployed document had no matching id. The
+//     fixture had sixteen rows and therefore always had the section, which is
+//     why designing against it could never have surfaced this.
+const byRel = new Map(files.map((f) => [rel(f).split(path.sep).join('/'), f]));
+const bodyCache = new Map();
+async function bodyOf(relPath) {
+  if (!bodyCache.has(relPath)) {
+    const abs = byRel.get(relPath);
+    bodyCache.set(relPath, abs ? await readFile(abs, 'utf8') : '');
+  }
+  return bodyCache.get(relPath);
+}
+
+let dangling = 0, fragsChecked = 0;
+const fragReported = new Set();
+for (const [source, raw] of emitted) {
+  const hash = raw.indexOf('#');
+  if (hash < 0) continue;
+  const frag = decodeURIComponent(raw.slice(hash + 1));
+  if (!frag) continue;              // href="/#" is a link to the top, not to an id
+
+  // Which document should hold the id.
+  let targetRel = null;
+  if (hash === 0) {
+    targetRel = source;             // same-page fragment
+  } else {
+    const before = raw.slice(0, hash);
+    let pathname = null;
+    if (before.startsWith('/') && !before.startsWith('//')) pathname = before;
+    else if (origin && before.startsWith(origin + '/')) pathname = before.slice(origin.length);
+    else if (before === origin) pathname = '/';
+    if (pathname === null) continue;                 // external
+    targetRel = resolves(pathname.split('?')[0] || '/');
+    if (!targetRel) continue;                        // check 8 already failed this
+  }
+
+  const doc = await bodyOf(targetRel);
+  if (!doc) continue;
+  fragsChecked++;
+  const q = frag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const present = new RegExp(`\\s(?:id|name)=["']${q}["']`).test(doc);
+  if (!present) {
+    const key = `${source} -> ${targetRel}#${frag}`;
+    if (fragReported.has(key)) continue;
+    fragReported.add(key);
+    fail(`${source} links to #${frag}, which is not an id in ${targetRel}`);
+    dangling++;
+  }
+}
+if (!dangling) ok(`${fragsChecked} fragment link(s), every target id present`);
+
 // 8b. Every event page must be REACHABLE from the agenda or the archive.
 //
 //     Before 2026-09-26 four of this site's five event pages were linked from

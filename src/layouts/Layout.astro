@@ -2,7 +2,8 @@
 import '../styles/fonts.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
-import { NAV, isCurrent } from '../data/nav';
+import { navFor, isCurrent } from '../data/nav';
+import { loadAgenda } from '../lib/content';
 /* The wordmark is INLINED, not an <img>, for one reason: its two ink paths
    are fill="currentColor" while the ART keeps its literal orange, so one
    file follows light and dark with no second asset and no JavaScript. An
@@ -38,6 +39,28 @@ const {
   canonical,
   jsonLd,
 } = Astro.props;
+
+/**
+ * WHICH SECTIONS THIS BUILD ACTUALLY HAS, so the nav cannot advertise one it
+ * does not.
+ *
+ * Computed in the LAYOUT and not passed in as a prop, because the nav is on
+ * every page and a fragment entry must be dropped everywhere or nowhere --
+ * `/#evenements` in the header of an event page is the same cross-page link
+ * to the same anchor. Passing it would mean every page calling loadAgenda()
+ * to answer a question about a different page.
+ *
+ * Cheap: the content layer has already loaded the collections by the time
+ * any page renders, so this is a read of parsed data rather than a second
+ * pass over the snapshot.
+ *
+ * The condition mirrors index.astro's `later.length > 0`, which is the thing
+ * that decides whether `id="evenements"` is emitted at all. verify-build
+ * check 8c fails the build if these two ever disagree, so this comment does
+ * not have to be trusted.
+ */
+const { later } = await loadAgenda();
+const nav = navFor(later.length > 0 ? ['evenements'] : []);
 
 // Canonical from Astro.site, not Astro.url: the built pages are served from
 // one origin and any preview deployment must still point at the real one.
@@ -114,7 +137,7 @@ const og = image ?? {
         <input type="checkbox" id="nav-toggle" class="nav-toggle" />
         <label for="nav-toggle" class="nav-button">Menu</label>
         <ul>
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <li>
               <a href={item.href}
                  aria-current={isCurrent(item.href, path) ? 'page' : undefined}>{item.label}</a>
