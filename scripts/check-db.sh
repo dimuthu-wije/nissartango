@@ -96,13 +96,33 @@ ref_of() { printf '%s' "$1" | sed -nE 's#.*postgres\.([a-z]{20}).*#\1#p; s#.*://
 
 failed=0
 ran=()
-run_one() {   # <label> <url> <file>
-  local label="$1" url="$2" f="$3" out ref
+# <label> <url> <file> [SQL prelude]
+#
+# The 4th argument is SQL run in the same session, before the file. Only
+# api_settings.sql uses it, to set nissartango.expect_automatic_rls: dev is
+# deliberately fail-open on automatic RLS and production is not, so the
+# expectation is the caller's to supply -- both databases are named `postgres`
+# and nothing readable inside the file can tell the two projects apart. See
+# that file's header for why this is an assertion rather than an exemption.
+#
+# A `set` STATEMENT AND NOT A STARTUP OPTION, measured 2026-12-03 against dev
+# before it was written this way. Passed through PGOPTIONS it arrives as the
+# startup `options` parameter, and the session pooler DROPS IT -- with no
+# error, no warning, and current_setting() simply reporting unset. The whole
+# point here is an expectation that varies, so one that silently reverts to
+# its default is the single failure mode that must not be possible. Do not
+# "simplify" this into PGOPTIONS; it reads better and does nothing.
+#
+# The prelude is sent OUTSIDE the file's transaction, so the setting survives
+# the rollback api_settings.sql ends with.
+run_one() {
+  local label="$1" url="$2" f="$3" prelude="${4:-}" out ref
   ref="$(ref_of "$url")"
   echo
   echo "=== $f  ->  $label${ref:+ ($ref)}"
-  out="$(PGOPTIONS='--client-min-messages=warning' \
-         psql -X -q --pset=footer=off -v ON_ERROR_STOP=1 -f "$f" "$url" 2>&1)" || {
+  out="$( { [[ -n "$prelude" ]] && printf '%s\n' "$prelude"; cat "$f"; } \
+         | PGOPTIONS='--client-min-messages=warning' \
+           psql -X -q --pset=footer=off -v ON_ERROR_STOP=1 -f - "$url" 2>&1)" || {
     echo "$out"; echo "  ERROR: could not run $f against $label" >&2; failed=1; return; }
   echo "$out"
   # api_settings.sql says LOOK AT THIS; grants_check.sql says *** FAIL ***.
@@ -120,13 +140,17 @@ for t in "${targets[@]}"; do
 done
 
 # DDL probe: dev always; production only on request.
-[[ -n "${DEV_DB_URL:-}" ]] && run_one dev "$DEV_DB_URL" supabase/tests/api_settings.sql
+# Dev is EXPECTED to be fail-open here. That is not a tolerated exception: if
+# it ever reports `on`, the canary has been removed and this check fails.
+[[ -n "${DEV_DB_URL:-}" ]] && run_one dev "$DEV_DB_URL" supabase/tests/api_settings.sql \
+  "set nissartango.expect_automatic_rls = 'off';"
 if [[ -n "${PROD_DB_URL:-}" ]]; then
   if [[ $PROD_DDL -eq 1 ]]; then
     echo
     echo "--- --prod-ddl given: probing PRODUCTION. This creates a table inside a"
     echo "--- transaction that always rolls back."
-    run_one prod "$PROD_DB_URL" supabase/tests/api_settings.sql
+    run_one prod "$PROD_DB_URL" supabase/tests/api_settings.sql \
+      "set nissartango.expect_automatic_rls = 'on';"
   else
     echo
     echo "note: api_settings.sql was NOT run against production (it creates a table)."

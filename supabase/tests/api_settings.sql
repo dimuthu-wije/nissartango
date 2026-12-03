@@ -14,8 +14,36 @@
 --   setting                     value        expected
 --   --------------------------- ------------ ------------
 --   auto_expose_new_tables      off          off
---   automatic_rls               on           on
+--   automatic_rls               on           on   <- PER PROJECT, see below
 --   data_api                    (see note)   on
+--
+-- AUTOMATIC RLS IS EXPECTED TO DIFFER BETWEEN THE TWO PROJECTS, and that is
+-- the one row in this file whose expectation is not universal. Production is
+-- expected ON. Dev is expected OFF, deliberately: production's `ensure_rls`
+-- event trigger is not installed there, so a migration that forgets
+-- `enable row level security` fails visibly on dev instead of being silently
+-- corrected. See the Supabase section of AGENTS.md and PROJECT_SETUP.md.
+--
+-- So the expectation comes from a session setting, which the CALLER sets
+-- because the caller is the only one that knows which project this is -- both
+-- databases are named `postgres` and the migration histories are identical,
+-- so nothing readable in here can tell them apart:
+--
+--     nissartango.expect_automatic_rls = on | off
+--
+-- scripts/check-db.sh passes it, read from the ref in the connection string.
+-- UNSET IT DEFAULTS TO `on`, so running this by hand in a SQL editor behaves
+-- exactly as it always has -- and a hand run against dev will therefore
+-- report the canary as a finding, which is the right way round for a reading
+-- a human is about to interpret.
+--
+-- WHY IT IS AN ASSERTION AND NOT A TOLERATED EXCEPTION, 2026-12-03: until
+-- today this row hardcoded `on` and check-db.sh ran this file against dev
+-- automatically, so `npm run check` was red by construction whenever dev was
+-- reachable -- a gate that always fails is not a gate. Expecting OFF on dev
+-- instead means the canary is now asserted: if anyone ever "fixes" dev to be
+-- fail-closed, THIS CHECK FAILS, because that change would quietly destroy
+-- the only thing that catches a migration which forgets RLS.
 
 begin;
 
@@ -61,13 +89,21 @@ where pg_get_userbyid(d.defaclrole) <> 'supabase_admin'
 --    is about to be rolled back, so this is a measurement, not a change.
 create table if not exists public._api_settings_probe(id int);
 
+--    The VALUE is now plain on/off so it can be compared against an
+--    expectation that varies by project; the warning it used to carry inline
+--    moved into the detail, where it is still printed and no longer prevents
+--    the comparison.
 insert into _probe_result (setting, value, expected, detail)
 select
   'automatic_rls',
-  case when c.relrowsecurity then 'on' else 'OFF <-- a forgotten table would be unprotected' end,
-  'on',
-  format('a new table arrived with relrowsecurity=%s, grants=%s',
-         c.relrowsecurity, coalesce(c.relacl::text, 'none'))
+  case when c.relrowsecurity then 'on' else 'off' end,
+  coalesce(current_setting('nissartango.expect_automatic_rls', true), 'on'),
+  format('a new table arrived with relrowsecurity=%s, grants=%s%s',
+         c.relrowsecurity, coalesce(c.relacl::text, 'none'),
+         case when c.relrowsecurity then ''
+              else ' -- a table whose migration forgets `enable row level '
+                   'security` stays unprotected here. On dev that is the '
+                   'canary and is expected; on production it is a fault' end)
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relname = '_api_settings_probe';
