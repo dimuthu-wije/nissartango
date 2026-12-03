@@ -43,7 +43,17 @@ const nothingAtAll = soon.length === 0 && later.length === 0 && standing.length 
 ---
 
 <Layout title="Nissartango — Agenda du tango et des danses à Nice">
-  <p class="intro">Cours, practicas, milongas, stages et soirées de tango argentin à Nice et sur la Côte d'Azur</p>
+  {/* NOT exhaustive, deliberately, and so NOT bound by a test the way the
+      footer is. This is a hook: it names what somebody arriving is likeliest
+      to be looking for, and festival, marathon and encuentro are left out
+      because a list of ten is a paragraph, not an opening line. The footer one
+      scroll below carries the full claim, which is why that one is asserted
+      and this one is not.
+
+      The order is still the canonical badge order of src/lib/format.js with
+      the absent values removed, so the two lists cannot contradict each other
+      about what follows what. */}
+  <p class="intro">Cours, practicas, spectacles, concerts, milongas, stages et soirées de tango argentin à Nice et sur la Côte d'Azur</p>
 
   {/* THE TITLE SITS ON THE FIRST SECTION, 2026-10-23. It heads the listing
       rather than the document: the nav already says Agenda at the top of
