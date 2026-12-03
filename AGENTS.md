@@ -26,7 +26,10 @@ Consult these guides before working on related tasks:
 ## What this is
 
 A French-language agenda for social dance across Nice and the Côte d'Azur —
-classes, practicas, milongas, stages, festivals, marathons, encuentros. Covers my own
+classes, practicas, spectacles, concerts, milongas, stages, festivals,
+marathons, encuentros, soirées — the ten `formats` of the schema below, in
+the same order, because a list of what this covers that is missing one is a
+list that has started rotting. Covers my own
 events and other organizers'. Roughly 200 events a year expected. I'm the sole
 maintainer.
 

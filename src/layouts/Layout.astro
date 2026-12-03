@@ -148,10 +148,18 @@ const og = image ?? {
     </header>
     <main><slot /></main>
     <footer>
+      {/* EVERY format, in the canonical badge order of src/lib/format.js, and
+          tests/format.test.js fails if one is missing. Until 2026-12-03 this
+          listed seven of eight: `soirée` was the omission, which is backwards
+          -- it is the one value that exists for an evening that is NOT tango,
+          in a sentence promising "les danses sociales". `spectacle` and
+          `concert` were added the same day and would have gone missing the
+          same silent way. A claim about what the agenda covers is the kind of
+          sentence that rots without anything noticing, so now something does. */}
       <p class="what">
         nissARTango — l'agenda du tango et des danses sociales à Nice et sur la
-        Côte d'Azur. Cours, practicas, milongas, stages, festivals, marathons
-        et encuentros.
+        Côte d'Azur. Cours, practicas, spectacles, concerts, milongas, stages,
+        festivals, marathons, encuentros et soirées.
       </p>
       <p class="invite">
         {/* Explicit space: Astro trims the whitespace at the end of a text

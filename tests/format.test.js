@@ -11,6 +11,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import * as original from '../src/lib/format.js';
 import * as copy from '../editor/public/format.js';
@@ -109,6 +110,50 @@ test('a performance before the dancing reads in that order', () => {
   assert.equal(formatProse({ formats: ['concert', 'milonga'] }), 'Concert et milonga');
 });
 
+test('the footer names every format, and keeps naming them', () => {
+  // The footer claims what the agenda covers. On 2026-12-03 it listed SEVEN of
+  // the eight formats, and the missing one was `soirée` -- the only value that
+  // exists for an evening which is not tango, absent from a sentence promising
+  // "les danses sociales". Nobody noticed because nothing was looking.
+  //
+  // SUBSTRING, LOWERCASED, so the prose stays prose: the footer pluralises
+  // ("practicas", "soirées") and capitalises the first word, and none of that
+  // should be a test failure. What is asserted is only that each format is
+  // NAMED. Rewording the sentence is free; dropping a format is not.
+  const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+  const what = layout.match(/<p class="what">([\s\S]*?)<\/p>/);
+  assert.ok(what, 'the footer has no <p class="what"> -- this test needs rewriting, not deleting');
+  const prose = what[1].toLocaleLowerCase('fr');
+  for (const label of Object.values(FORMAT_LABELS)) {
+    assert.ok(prose.includes(label.toLocaleLowerCase('fr')),
+      `the footer does not name "${label}" -- it claims to say what the agenda `
+      + 'covers, so a format missing from it is a claim that has gone stale');
+  }
+});
+
+test("the organizer's guide offers the same checkboxes the editor does", () => {
+  // AGENTS.md on editor/public/aide/: "it drifts the moment a label changes
+  // and nothing will tell you". For the one list that is a list of FORMATS,
+  // something tells you now -- a guide that names eight boxes beside a form
+  // showing ten is worse than no guide, because the reader trusts it and
+  // concludes the two they cannot find are not allowed.
+  //
+  // Only the enumerated row is asserted. The lede above it names a handful as
+  // examples and is deliberately not exhaustive; THIS is the authority, and
+  // the test is on the authority rather than on every sentence mentioning a
+  // format, which would make the guide unwritable.
+  const aide = readFileSync(
+    new URL('../editor/public/aide/index.html', import.meta.url), 'utf8');
+  const row = aide.match(/Cases à cocher\s*:([^<]*)/);
+  assert.ok(row, "the guide's Type row no longer reads \"Cases à cocher :\" -- "
+    + 'rewrite this test against the new wording, do not delete it');
+  const listed = row[1].toLocaleLowerCase('fr');
+  for (const label of Object.values(FORMAT_LABELS)) {
+    assert.ok(listed.includes(label.toLocaleLowerCase('fr')),
+      `the guide's Type row does not list "${label}", which the form offers`);
+  }
+});
+
 test('the copy exports exactly what the original does', () => {
   assert.deepEqual(Object.keys(copy).sort(), Object.keys(original).sort());
 });
@@ -154,7 +199,7 @@ test('the prose form is a sentence fragment, not a badge', () => {
 // The enum was not one of them, because `type` is scheduled for deletion --
 // and a column scheduled for deletion is still a column that gets written to.
 // ---------------------------------------------------------------------------
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';   // readFileSync is imported at the top
 
 /** Every migration, with SQL line comments stripped so prose cannot match. */
 const migrations = (() => {
