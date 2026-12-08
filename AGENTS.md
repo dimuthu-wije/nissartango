@@ -25,7 +25,7 @@ Consult these guides before working on related tasks:
 
 ## What this is
 
-A French-language agenda for social dance across Nice and the Côte d'Azur —
+A French-language agenda for Argentine tango across Nice and the Côte d'Azur —
 classes, practicas, spectacles, concerts, milongas, stages, festivals,
 marathons, encuentros, soirées — the ten `formats` of the schema below, in
 the same order, because a list of what this covers that is missing one is a
@@ -33,12 +33,39 @@ list that has started rotting. Covers my own
 events and other organizers'. Roughly 200 events a year expected. I'm the sole
 maintainer.
 
-**Tango-first but not tango-only**, confirmed 2026-10-01. Bachata, kizomba and
-danse corse are on the agenda on purpose. This line said "an agenda for tango"
-until then, and the schema still assumes it: `event_type` is entirely tango
-vocabulary, so a Corsican dance evening is currently stored as a `milonga` and
-the page shows a reader the badge **Milonga**. Format and dance style are two
-axes and there is only one column; see Outstanding.
+**TANGO ONLY**, decided 2026-12-08, reversing "tango-first but not tango-only"
+which this file had asserted since 2026-10-01. Bachata, kizomba and danse corse
+were on the agenda on purpose; they are not any more.
+
+**The public text moved first and the decision was written here last**, which
+is the wrong order and is why this paragraph says so. The lede became "de tango
+argentin" on 2026-12-02; the footer dropped "et des danses sociales" and the
+meta description followed on 2026-12-08. For six days the site said one thing
+and this file said the opposite, and nothing in either would have told you.
+
+**What the reversal costs, named rather than left to be discovered.** `soiree`
+was added to `formats` on 2026-10-01 FOR the non-tango evening — see the
+Content model below, and `20261001130000`, whose whole subject is "Ticking
+Soirée on Danse corse returned ...". That justification has now lapsed. The
+value is NOT being removed today, deliberately: a legal value no row uses costs
+nothing, while dropping one is the migration shape `20261012120000` proved has
+no clean deployment order. Decide it when something actually wants the slot,
+and decide it on its merits — a tango evening that is not a milonga is a thin
+case, but it is not an empty one.
+
+**Three places still carry the old scope and are NOT updated by this edit**, so
+that they are findable rather than surprising:
+
+    src/lib/format.js          its header explains `soiree` by "this agenda is
+    editor/public/format.js    tango-FIRST, not tango-only" — a verbatim copy,
+                               so both move together or neither does
+    tests/format.test.js:73    the same sentence, in a test comment
+    scripts/preview-events.mjs a "Bal bachata & kizomba" and a "Stage de danse
+                               corse", now off-scope fixture rows
+
+The two migrations that say it (`20261001120000`, `20261001130000`) stay
+untouched and always will: they are applied history explaining a decision that
+was real on the day it was made.
 
 Live at **https://nissartango.fr**
 
@@ -75,8 +102,11 @@ replaced by a text[] of the same slugs plus `soiree`, and then dropped
 that forced it: an evening is often a class AND then dancing, and one value
 cannot say both — production encodes it in a title, "Milonga précédée d'une
 practica", which nothing can filter on. The second is that every enum label was
-tango vocabulary while the agenda is tango-FIRST, not tango-only, so a Corsican
-dance evening was stored as a `milonga` and its page said so.
+tango vocabulary while the agenda WAS THEN tango-first and not tango-only, so
+a Corsican dance evening was stored as a `milonga` and its page said so. That
+premise expired on 2026-12-08 — see "What this is" — but the reasoning is
+kept in the past tense rather than deleted, because it is why the column has
+the shape it has.
 
 The dance STYLE is deliberately not a column: it is in the title of every such
 event, and a `dance` field earns its keep only once something filters on it.
@@ -102,8 +132,9 @@ the ten legal values:
     stage  festival  marathon   encuentro  soiree
 
 Both were being written into a title because the only field that could hold
-them said `soiree` — a value that means an evening of social dancing whose
-style is not tango — so a concert's badge read "Soirée". **They are not `demo`
+them said `soiree` — which then meant an evening of social dancing whose
+style is not tango, a definition the 2026-12-08 reversal to TANGO ONLY left
+without a subject — so a concert's badge read "Soirée". **They are not `demo`
 returning**, and that is the line to hold when one is used: a demonstration is
 three minutes inside a milonga and the evening is still a milonga, whereas a
 spectacle or a concert is the event somebody bought a seat for. A milonga with
