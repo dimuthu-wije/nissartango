@@ -358,14 +358,30 @@ déplacement ne prouve rien.
 `checksum` doit correspondre à ce qu'annonce la base ; quand les deux diffèrent,
 c'est simplement qu'une reconstruction est due.
 
-Pour l'éditeur, comparez ce que Cloudflare sert réellement avec ce que vous avez
-en local — en forçant la revalidation, parce que son cache de bordure a déjà
-servi un fichier périmé après un déploiement parfaitement valide :
+Pour l'éditeur, une commande compare **tous** les fichiers servis avec ceux du
+dépôt :
 
 ```bash
-curl -sS -o /tmp/x.js -H 'Cache-Control: no-cache' https://editor.nissartango.fr/event.js
-cmp /tmp/x.js editor/public/event.js && echo identique
+npm run check:editor
 ```
+
+Elle force la revalidation sur chaque requête, parce que le cache de bordure de
+Cloudflare a déjà servi un fichier périmé après un déploiement parfaitement
+valide. Même asymétrie que `built_at` : un cache ne peut rendre que du *plus
+ancien*, donc une correspondance octet pour octet est concluante, et une
+différence n'est une différence qu'une fois la revalidation forcée — ce que
+cette commande fait, donc un échec signifie bien « déployez ».
+
+**Elle existe parce que l'éditeur n'a aucun déclencheur.** Le site public se
+reconstruit tout seul ; l'éditeur ne bouge que si quelqu'un tape
+`npm run deploy:editor`. Un fichier partagé — `tokens.css`, `format.js`,
+`fonts.css` — part donc sur le site et pas du tout dans l'éditeur. Constaté le
+2026-12-08 : `tokens.css` y était resté six semaines en retard sans que rien ne
+le signale.
+
+Elle ne regarde que dans un sens : elle part des fichiers locaux et les demande
+au serveur. Un fichier déployé puis supprimé en local lui échappe, faute de
+liste à comparer côté Cloudflare.
 
 ---
 

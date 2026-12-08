@@ -212,6 +212,8 @@ src/pages/evenements/[slug].astro      event detail
 src/pages/build-info.json.ts  the deploy's own receipt: ref, commit, counts
 scripts/fetch-content.mjs     fetches Supabase -> snapshot
 scripts/preview-events.mjs    a fake agenda to design against; local only
+scripts/check-editor-deploy.mjs  npm run check:editor -- is the editor
+                              serving what editor/public/ holds?
 ```
 
 Every path above was confirmed to exist on 2026-09-19. The list previously named
@@ -1276,6 +1278,24 @@ nothing looks wrong:
   survives a no-cache fetch. The failure direction is the same as the proxy
   above: a cache can only hand you something OLDER, so a mismatch is ambiguous
   while a match is conclusive.
+
+  **That technique is now a script**: `npm run check:editor` walks
+  `editor/public/`, asks the origin for each file with those two headers, and
+  compares bytes. It exists because the deploy has no trigger at all --
+  measured 2026-12-08, a deploy uploaded THREE files when two had been edited,
+  and the third was `tokens.css`, unchanged since 2026-10-24. The editor had
+  been serving October's shell width and gutter for six weeks, with nothing
+  broken, nothing logged, and the only tell being that wrangler prints the
+  names of what it uploads.
+
+  It is ONE-DIRECTIONAL: it walks the local tree and asks for each file, so a
+  file deployed and since deleted locally is invisible to it. The assets API
+  offers no listing to compare against, and claiming otherwise would be a
+  check that reads clean because it stopped looking.
+
+  It is deliberately NOT in `npm run check`. That gate runs before a push, and
+  "the editor is not deployed yet, because I am still pushing" is the honest
+  state at that moment rather than a fault.
 - **A FUSE mount reported every file as mode 600**, whatever its real
   permissions — `README.md` read 600 too. `.env` was reported safe and was
   actually 644. A permission read through a bridge is fabricated by the bridge.
