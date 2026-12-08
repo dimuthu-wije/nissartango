@@ -412,7 +412,7 @@ select count(*) as exceptions from public.event_exceptions;  -- 0
 Delete user. Ses `organizer_members` et son éventuel `user_roles` partent en
 cascade.
 
-**À conserver** : les trois organisateurs, votre compte admin, et
+**À conserver** : tous les organisateurs, votre compte admin, et
 `d.wijegun@gmail.com` si vous comptez vous en reservir.
 
 **Vérifier :**

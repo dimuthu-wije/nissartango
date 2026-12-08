@@ -29,8 +29,34 @@ politique d'insertion pour l'administrateur. Pour saisir un événement à la pl
 de quelqu'un, ajoutez-vous d'abord comme membre de son organisateur — vous le
 pouvez, justement parce que vous êtes administrateur.
 
-Aujourd'hui : `dimuthu.wije@outlook.com` est le seul administrateur, et il est
-membre des trois organisateurs.
+Aujourd'hui : `dimuthu.wije@outlook.com` est le seul administrateur.
+
+**Le nombre d'organisateurs n'est volontairement plus écrit ici.** Cette ligne
+a annoncé « trois », puis « deux », et s'est trompée les deux fois — la
+deuxième le jour même où elle prétendait avoir été mesurée, parce qu'elle
+l'avait été dans un instantané local vieux de cinq jours pendant que la
+production, elle, avait changé. Un chiffre que rien ne relit est un chiffre
+qui ment tôt ou tard ; la requête, elle, répond toujours juste :
+
+    select count(*) as organisateurs,
+           string_agg(name, ', ' order by name) as noms
+      from public.organizers;
+
+Et pour savoir où sont les événements, ce qui est la vraie question avant de
+supprimer quoi que ce soit :
+
+    select o.name, count(e.id) as evenements
+      from public.organizers o
+      left join public.events e on e.organizer_id = o.id
+     group by o.name
+     order by o.name;
+
+**L'appartenance compte davantage que le nombre** : `myOrganizers()` ne liste
+que les organisateurs dont vous êtes membre, donc un administrateur membre de
+rien ouvre `/organizer/` sur une page vide alors qu'il a bel et bien le droit
+de les administrer tous — voir « Le piège qui a déjà coûté deux fois ». La
+vérification la plus simple ne passe pas par SQL : connectez-vous, ouvrez
+`/organizer/`, et comptez ce que la liste affiche.
 
 ---
 

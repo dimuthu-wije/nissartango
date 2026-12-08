@@ -770,12 +770,21 @@ fake events had never left the laptop.
    are different questions: an admin who is not a member of an organizer can
    edit it (`organizers_admin_all`) but will not see it listed, and must reach
    it by its `/organizer/?id=…` URL. Left that way on 2026-10-03, deliberately
-   — the maintainer is a member of all three organizers, so it bites nobody,
-   and splitting the two means a second query plus a role check for a case that
-   does not exist yet. It became visible that day: the list used to be
+   — the maintainer is a member of every organizer there is, so it bites
+   nobody, and splitting the two means a second query plus a role check for a
+   case that does not exist yet. It became visible that day: the list used to be
    unfiltered and RLS's `or is_admin()` showed an admin every organizer through
    OTHER people's membership rows, which was also what made the same organizer
    appear once per member.
+
+   THE COUNT THAT USED TO SIT IN THAT SENTENCE IS GONE, and how it went is the
+   point. It said "all three"; on 2026-12-08 it was "corrected" to TWO from a
+   five-day-old local `data/snapshot.json` while production actually held
+   THREE — wrong, then wrong again, inside the file that keeps a list of
+   instruments that lie quietly. A stale snapshot on disk is one of them: it
+   parses, it answers, and nothing about it says when it was fetched. The
+   premise here is the MEMBERSHIP; the number never carried any of the
+   argument, so it is deleted rather than measured a third time.
 
    STILL NOT BUILT, deliberately: self-serve organizer registration, and a
    public form needing no account. Both optimise a funnel with no traffic — no
@@ -1239,6 +1248,25 @@ nothing looks wrong:
 - **A FUSE mount reported every file as mode 600**, whatever its real
   permissions — `README.md` read 600 too. `.env` was reported safe and was
   actually 644. A permission read through a bridge is fabricated by the bridge.
+- **`data/snapshot.json` ANSWERS AS IF IT WERE PRODUCTION, whatever its age.**
+  On 2026-12-08 a direct read of `public.organizers` was refused, so the
+  question "which organizer owns the live event?" was answered from the
+  snapshot on disk instead. It parsed, it was well-formed, and it was five
+  days old: it said two organizers and one event where production held three
+  and two. The answer given from it — *"Nissartango owns no events, the live
+  one is Ka & Jeff's"* — was wrong, and it was handed over as the slug to
+  put in a `delete`.
+
+  The file carries NO fetch timestamp inside it, so nothing in the content
+  betrays the staleness; `build-info.json` does, and it is the one that
+  disagreed. **Before using the snapshot as evidence about production, run
+  `npm run build` (which re-fetches) or read `counts` out of the deployed
+  `build-info.json`** — it carries `fetched_at` precisely so this question has
+  an answer. `ls -l` on the file works too and is cheaper.
+
+  Same failure direction as the caches above: what you get back is OLDER than
+  the truth, never newer. So a snapshot AGREEING with a fresh count is
+  conclusive, and a snapshot on its own is not.
 - **`git grep -E` has no `\b`.** It is POSIX ERE. A pattern using one matches
   nothing, and inside an alternation it returns the *other* branch's hits, which
   reads as a clean and complete result. Measured 2026-09-19 on this repo:
