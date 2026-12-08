@@ -656,7 +656,7 @@ leave it out of git: nothing in one should need a secret to be useful.
 
    **Nothing in the suite caught it because every exception row in
    `supabase/tests/` is inserted as `postgres` while seeding.** Not one insert
-   ran as `authenticated`, so 117 in-database assertions and 42 HTTP proofs
+   ran as `authenticated`, so 150 in-database assertions and 42 HTTP proofs
    all stepped over it. A test that only ever writes as the owner cannot see a
    caller's grant. `rls_tests.sql` now does that insert as an ordinary editor,
    on an APPROVED parent — the status matters, because the trigger's update is
@@ -1537,9 +1537,21 @@ were editing the live agenda.
 Verification:
 
 ```
-./scripts/test-schema.sh          # 117 in-database assertions, local only
+./scripts/test-schema.sh          # 156 in-database assertions, local only
 ./scripts/create-test-users.sh    # test accounts (local only, deletes/recreates)
 ./scripts/prove-rls.sh            # 42 HTTP proofs with the anon key
+```
+
+**156 was MEASURED on 2026-12-08**, two ways that agree: 156 `ok` lines out of
+a passing run, and 156 `check_eq` / `must_fail` / `must_fail_code` calls across
+the two suite files. That line said **117** until then — stale by 33, which is
+several rounds of assertions added without anybody touching it, and it had been
+wrong far longer than the bug that prompted the recount. A number in prose
+decays silently; both readings above take ten seconds:
+
+```
+./scripts/test-schema.sh 2>&1 | grep -c '^ok '
+cat supabase/tests/{schema_tests,rls_tests}.sql | grep -cE 'select (check_eq|must_fail|must_fail_code)\('
 ```
 
 `supabase/tests/grants_check.sql` is read-only and safe against any project,

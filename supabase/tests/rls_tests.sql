@@ -484,7 +484,7 @@ reset request.jwt.claim.sub;
 -- must_fail('nor needs_review') in bob's section proves he cannot write --
 -- so until 20261208120000 made the function SECURITY DEFINER, every insert
 -- here died with `permission denied for table events`. Per-date
--- cancellation had never worked for anybody, admin included, and 117
+-- cancellation had never worked for anybody, admin included, and 150
 -- in-database assertions plus 42 HTTP proofs all stepped over it.
 --
 -- ORDER IS LOAD-BEARING, twice over:
