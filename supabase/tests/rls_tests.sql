@@ -474,6 +474,77 @@ reset role;
 reset request.jwt.claim.sub;
 
 \echo ''
+\echo '--- cancelling ONE date, as an ordinary editor ---'
+-- THE CASE THIS FILE WAS MISSING FOR THREE AND A HALF MONTHS.
+--
+-- Every other exception row here is inserted by the fixtures, i.e. as
+-- postgres. Nothing ran that insert as `authenticated`, and so nothing
+-- exercised t30_event_exceptions_flag_parent under a caller who is not the
+-- table owner. It updates events.needs_review -- the very column that
+-- must_fail('nor needs_review') in bob's section proves he cannot write --
+-- so until 20261208120000 made the function SECURITY DEFINER, every insert
+-- here died with `permission denied for table events`. Per-date
+-- cancellation had never worked for anybody, admin included, and 117
+-- in-database assertions plus 42 HTTP proofs all stepped over it.
+--
+-- ORDER IS LOAD-BEARING, twice over:
+--   * the parent must be APPROVED. The trigger's update is guarded by
+--     status = 'approved', but a GRANT is checked at executor startup
+--     regardless of what the WHERE matches -- so a pending parent would
+--     fail identically today and prove nothing about the fix.
+--   * this runs directly after the admin section, where mark_reviewed()
+--     left needs_review = false on this event. That is what makes the
+--     flag assertion below mean something instead of re-reading a flag the
+--     fixtures had already set.
+set role authenticated;
+set request.jwt.claim.sub = 'b0b00000-0000-0000-0000-000000000002';  -- bob, editor org A
+
+select check_eq('the parent starts approved and unflagged',
+  (select status::text || '/' || needs_review::text from public.events
+    where id = 'e0000000-0000-0000-0000-00000000000a'), 'approved/false');
+
+select check_eq('an editor may cancel one date of their own live series',
+  touched($$insert into public.event_exceptions (event_id, occurrence_date, note)
+            values ('e0000000-0000-0000-0000-00000000000a', date '2026-09-24',
+                    'Pas de milonga cette semaine')$$), '1');
+
+select check_eq('...and the trigger flagged the parent for review',
+  (select needs_review::text from public.events
+    where id = 'e0000000-0000-0000-0000-00000000000a'), 'true');
+
+-- The trigger is `after insert or update or delete`, so all three timings
+-- went through the same wall. Correcting a mistyped date and withdrawing an
+-- exception were just as broken as adding one.
+select check_eq('...may correct it',
+  touched($$update public.event_exceptions set occurrence_date = date '2026-09-25'
+             where event_id = 'e0000000-0000-0000-0000-00000000000a'
+               and occurrence_date = date '2026-09-24'$$), '1');
+
+select check_eq('...and may withdraw it',
+  touched($$delete from public.event_exceptions
+             where event_id = 'e0000000-0000-0000-0000-00000000000a'
+               and occurrence_date = date '2026-09-25'$$), '1');
+
+-- DEFINER widens nothing. RLS on event_exceptions still answers through
+-- is_event_member(), so bob reaches only his own organizer's events -- the
+-- elevated privilege inside the trigger is not a door into somebody else's
+-- series.
+--
+-- DELIBERATELY WEAK, and worth naming rather than dressing up: must_fail()
+-- catches any error, and an RLS refusal and a missing grant are BOTH 42501,
+-- so neither it nor must_fail_code() can say which layer turned this away.
+-- It would have passed before 20261208120000 too -- for the wrong reason.
+-- What rules the wrong reason out is the four positives above: they can only
+-- pass if the grant wall is gone, and this one still refuses.
+select must_fail('but not a date of another organizer''s series',
+  $$insert into public.event_exceptions (event_id, occurrence_date, note)
+    values ('e0000000-0000-0000-0000-00000000000c', date '2026-09-24',
+            'volé')$$);
+
+reset role;
+reset request.jwt.claim.sub;
+
+\echo ''
 \echo '--- the helpers themselves, with negative controls ---'
 -- These are the foundation the whole moderation layer stands on: the admin
 -- policies are `using (is_admin())` and the organizer ones go through

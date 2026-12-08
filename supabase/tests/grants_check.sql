@@ -180,6 +180,40 @@ with checks as (
          coalesce((select n.nspname from pg_extension e
                      join pg_namespace n on n.oid = e.extnamespace
                     where e.extname = 'unaccent'), 'NOT INSTALLED')
+
+  -- ---- a trigger that writes a WITHHELD column must not run as the caller --
+  --
+  -- t30_event_exceptions_flag_parent updates events.needs_review, and
+  -- needs_review is withheld from authenticated on purpose (check 4 above is
+  -- the assertion that it stays withheld). Those two facts are only
+  -- compatible if the trigger function runs as its owner.
+  --
+  -- It did not, from 2026-08-28 to 2026-12-08, and the consequence was that
+  -- cancelling a single date of a series failed for EVERY signed-in user with
+  -- `permission denied for table events` -- a grant error naming a table the
+  -- caller never wrote to. Fixed by 20261208120000.
+  --
+  -- Checks 4 and 14 are a pair and only mean something together: 4 says the
+  -- column is out of reach, 14 says the trigger does not need it to be in
+  -- reach. Loosen either one alone and the other turns into a bug report.
+  --
+  -- BOTH HALVES, because either alone is a check that reads clean by
+  -- stopping short: DEFINER with an owner who also lacks the column is
+  -- just as broken, and would report PASS on prosecdef alone.
+  union all
+  select 14, 'the exception trigger flags its parent as DEFINER',
+         'definer/owner-may-write',
+         coalesce((select case when p.prosecdef then 'definer' else 'invoker' end
+                        || '/' ||
+                        case when has_column_privilege(pg_get_userbyid(p.proowner),
+                                                       'public.events',
+                                                       'needs_review', 'UPDATE')
+                             then 'owner-may-write' else 'owner-CANNOT-write' end
+                     from pg_proc p
+                     join pg_namespace n on n.oid = p.pronamespace
+                    where n.nspname = 'public'
+                      and p.proname = 'event_exceptions_flag_parent'),
+                  'FUNCTION MISSING')
 )
 select n as "#",
        case when n = 13           then 'INFO'
