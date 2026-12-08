@@ -656,9 +656,27 @@ leave it out of git: nothing in one should need a secret to be useful.
 
    **Nothing in the suite caught it because every exception row in
    `supabase/tests/` is inserted as `postgres` while seeding.** Not one insert
-   ran as `authenticated`, so 150 in-database assertions and 42 HTTP proofs
-   all stepped over it. A test that only ever writes as the owner cannot see a
-   caller's grant. `rls_tests.sql` now does that insert as an ordinary editor,
+   ran as `authenticated`, so 150 in-database assertions stepped over it. A
+   test that only ever writes as the owner cannot see a caller's grant.
+
+   **The HTTP half was not watching either, and that is its own lesson.**
+   Measured 2026-12-08, running `prove-rls.sh` for the first time since
+   2026-09-22: it was still POSTing `events.type`, which `20261001140000`
+   dropped on 2026-10-01. Of the 42 proofs it advertised, **37 ran, 3 were
+   RED, 5 were silently SKIPPED and 1 was green for the wrong reason** — so it
+   proved considerably less than its name. The skipped five are the worst of
+   it: the failed draft left `DRAFT_ID` empty, so the whole "founding leak,
+   end to end" block never executed. The false green was `assert_refused
+   "editor cannot set status" '^(400|403)$'`, which accepted the PGRST204
+   **400** from the schema-cache miss in place of a permission refusal; the
+   pattern is `'^403$'` now. Fixed, it passes **44**.
+
+   Two things to carry out of that. The script's header warns at length that a
+   proof passing with a garbage credential proves nothing — it guards the
+   credential and did not guard the payload, which is the same hole one
+   argument along. And `20261001140000`'s own note says a column is not
+   dropped until everything that writes it is found: it found `seed.sql` and
+   the four files in `supabase/tests/`, and missed `scripts/`. `rls_tests.sql` now does that insert as an ordinary editor,
    on an APPROVED parent — the status matters, because the trigger's update is
    guarded by `status = 'approved'` while a grant is checked at executor
    startup whatever the WHERE matches, so a pending parent fails identically
@@ -1539,7 +1557,7 @@ Verification:
 ```
 ./scripts/test-schema.sh          # 156 in-database assertions, local only
 ./scripts/create-test-users.sh    # test accounts (local only, deletes/recreates)
-./scripts/prove-rls.sh            # 42 HTTP proofs with the anon key
+./scripts/prove-rls.sh            # 44 HTTP proofs with the anon key
 ```
 
 **156 was MEASURED on 2026-12-08**, two ways that agree: 156 `ok` lines out of

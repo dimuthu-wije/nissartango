@@ -219,7 +219,7 @@ assert_refused "consent timestamps are not exposed"  '^(400|403)$' "${anon[@]}" 
 
 assert_refused "anon cannot insert an event"         '^(401|403|404|405)$' -X POST "${anon[@]}" \
   -H 'Content-Type: application/json' \
-  -d '{"title":"Pirate","type":"cours","starts_at":"2026-12-01T20:00:00+01:00"}' "$REST/events"
+  -d '{"title":"Pirate","formats":["cours"],"starts_at":"2026-12-01T20:00:00+01:00"}' "$REST/events"
 assert_refused "anon cannot insert through the view" '^(401|403|404|405)$' -X POST "${anon[@]}" \
   -H 'Content-Type: application/json' -d '{"title":"Pirate"}' "$REST/events_public"
 assert_refused "anon cannot call approve_event"      '^(400|401|403|404)$' -X POST "${anon[@]}" \
@@ -284,9 +284,15 @@ else
     assert_contains "...and sees their own rows"      -i "status"
     refute_body    "...but not another organizer's"   -i "Rosa"
 
-    assert_refused "editor cannot set status"         '^(400|403)$' -X POST "${ed[@]}" \
+    # 403 ONLY, not 400. A 400 means the request never reached the permission
+    # check -- which is exactly how this assertion stayed green from
+    # 2026-10-01 to 2026-12-08 while sending a column that had been dropped:
+    # PGRST204 is a 400, and the old pattern accepted it. Rule 2 in the header
+    # says a refusal counts only if it is a PERMISSION refusal; this enforces
+    # it instead of asserting it in prose.
+    assert_refused "editor cannot set status"         '^403$' -X POST "${ed[@]}" \
       -H 'Content-Type: application/json' \
-      -d '{"title":"Auto-publiée","type":"cours","starts_at":"2026-12-01T20:00:00+01:00","status":"approved","organizer_id":"0a000000-0000-0000-0000-0000000000aa"}' \
+      -d '{"title":"Auto-publiée","formats":["cours"],"starts_at":"2026-12-01T20:00:00+01:00","status":"approved","organizer_id":"0a000000-0000-0000-0000-0000000000aa"}' \
       "$REST/events"
     assert_contains "...refused on the column"        -i "status\|permission denied\|42501"
 
@@ -296,7 +302,7 @@ else
     # path still functions.
     req -X POST "${ed[@]}" -H 'Content-Type: application/json' \
         -H 'Prefer: return=representation' \
-        -d '{"title":"Preuve (brouillon)","type":"cours","starts_at":"2026-12-01T20:00:00+01:00","organizer_id":"0a000000-0000-0000-0000-0000000000aa"}' \
+        -d '{"title":"Preuve (brouillon)","formats":["cours"],"starts_at":"2026-12-01T20:00:00+01:00","organizer_id":"0a000000-0000-0000-0000-0000000000aa"}' \
         "$REST/events"
     if [[ "$LAST_CODE" == 201 ]]; then
       green "editor creates a draft  [201]"

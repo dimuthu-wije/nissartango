@@ -485,7 +485,8 @@ reset request.jwt.claim.sub;
 -- so until 20261208120000 made the function SECURITY DEFINER, every insert
 -- here died with `permission denied for table events`. Per-date
 -- cancellation had never worked for anybody, admin included, and 150
--- in-database assertions plus 42 HTTP proofs all stepped over it.
+-- in-database assertions stepped over it. So did the HTTP suite, which was
+-- itself red and partly skipped at the time -- see AGENTS.md gotcha 12.
 --
 -- ORDER IS LOAD-BEARING, twice over:
 --   * the parent must be APPROVED. The trigger's update is guarded by
