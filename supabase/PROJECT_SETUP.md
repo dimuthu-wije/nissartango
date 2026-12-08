@@ -873,6 +873,50 @@ The two projects were created 2h32m apart in the same organisation and differ
 on all three settings. Whatever produced that, it is not something to reason
 about from release dates — see below.
 
+**RE-MEASURED 2026-12-08, both projects, `npm run check:db -- --prod-ddl`.**
+All four files passed. The table above is the 2026-09-09 baseline and is kept;
+this is what the same probe says now, and **three of its cells have moved**:
+
+| setting | `eqcgeqzzuzcwrflwasjo` (prod) | `hjsekipqryfuwdkhxuks` (dev) | wanted |
+|---|---|---|---|
+| Automatically expose new tables | **off** — no entries | **off** — no entries *(was ON)* | **off** |
+| Enable automatic RLS | **on** — `relrowsecurity=t` | **off** — `relrowsecurity=f`, the canary, expected | **on** / off on dev |
+| New table's grants to `anon` | **none** | **none** *(was `anon=arwdDxtm`)* | **none** |
+| `anon` on base tables | **none**, over 5 base tables | **none**, over 5 base tables *(was: no tables)* | **none** |
+| `service_role` on base tables | 5 of 5 | 5 of 5 | informational |
+
+**Dev is no longer the hazard this section describes.** On 2026-09-09 any table
+created in its `public` schema arrived world-writable through the Data API. It
+does not any more: auto-expose is off and a new table grants `anon` nothing.
+The paragraph above is left standing because it is why the probe exists, but it
+no longer describes dev today. Dev's `automatic_rls = off` is the ONE
+difference that stays, deliberately — it is the canary, and
+`api_settings.sql` now asserts it rather than tolerating it.
+
+**And the production probe table's grants have changed shape.** On 2026-09-09
+it "arrived carrying `service_role`", which prompted the correction above that
+Supabase's fail-closed default revokes from `anon`/`authenticated` but keeps
+`service_role`. Today prod's new table reads:
+
+    prod   grants={postgres=arwdDxtm/postgres, service_role=Dxtm/postgres}
+    dev    grants={postgres=arwdDxtm/postgres, service_role=arwdDxtm/postgres}
+
+`Dxtm` is TRUNCATE, REFERENCES, TRIGGER and MAINTAIN — **not** select, insert,
+update or delete. So on production a brand-new table arrives with `service_role`
+unable to read or write it, while on dev it arrives with everything. That is
+`ensure_rls` going further than the 2026-09-09 note credited it with, and it is
+recorded as an observation rather than explained: nothing in this project uses
+the service key, so it costs nothing either way.
+
+**One claim this run retires.** It had been said in a working session that
+`api_settings.sql` "has never run against production". That was false — the
+2026-09-09 baseline above IS a production run. The probe needs `--prod-ddl`
+because it creates a table, not because production had been exempt from it.
+
+The 2026-09-09 text asked to "re-run to get a clean service_role figure", now
+that both rows share one definition of base table. Done: **5 of 5 on both**,
+with `_api_settings_probe` excluded on each side.
+
 ### How to read them, without trusting a checkbox
 
 Two of the three are not really dashboard state. Supabase implements
