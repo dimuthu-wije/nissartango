@@ -28,14 +28,21 @@
 
     <h2>Avant de commencer</h2>
     <p><strong>Vous ne pouvez pas créer votre compte vous-même.</strong> Écrivez-moi à <a href="mailto:contact@nissartango.fr">contact@nissartango.fr</a> et je vous envoie une invitation. C'est volontaire : un compte donne accès à l'agenda, donc il se demande.</p>
-    <p>Une fois invité, tout se passe sur <strong>editor.nissartango.fr</strong>.</p>
+    <!-- The href is ROOT-RELATIVE while the text spells the address out. The
+     origin picks the project (target.js), so a hard-coded
+     https://editor.nissartango.fr/ here would take somebody running the
+     editor against dev on localhost:3000 straight to PRODUCTION -- the one
+     flag there is deliberately none of. The full address is still written
+     because an organizer needs to be able to type it or bookmark it. -->
+    <p><strong>Une fois votre compte créé, tout se passe sur <a href="/">https://editor.nissartango.fr/</a></strong> — c'est l'adresse de votre espace : mettez-la en favori. Vous n'avez plus besoin de m'écrire pour y accéder. La page vous demande votre adresse e-mail et vous envoie le lien elle-même, à toute heure et autant de fois que nécessaire. Seule la <strong>création</strong> du compte passe par moi.</p>
     <p class="lede">Pour toute question, une seule adresse : <a href="mailto:contact@nissartango.fr">contact@nissartango.fr</a>.</p>
     <ol>
       <li>Saisissez votre adresse e-mail et cliquez sur <strong>Envoyez-moi un lien</strong>.</li>
       <li>Ouvrez le message et cliquez sur le lien.</li>
       <li>Vous arrivez directement sur le formulaire d'événement.</li>
     </ol>
-    <p>Il n'y a pas de mot de passe : un lien remplace le mot de passe à chaque connexion.</p>
+    <p>Il n'y a pas de mot de passe : un lien remplace le mot de passe au moment de la connexion.</p>
+    <p><strong>Ensuite, vous restez connecté.</strong> Votre navigateur garde la session : revenez le lendemain, ou la semaine suivante, sur <a href="/">editor.nissartango.fr</a> et vous arrivez directement sur vos événements, sans nouveau lien. Vous n'en redemandez un que dans quatre cas : sur un autre appareil ou un autre navigateur, après avoir effacé les données du site, après vous être déconnecté, ou si la session a fini par expirer.</p>
     <p>Trois choses à savoir sur ce lien, qui expliquent presque toutes les difficultés de connexion :</p>
     <ul>
       <li>il ne sert <strong>qu'une seule fois</strong> ;</li>
