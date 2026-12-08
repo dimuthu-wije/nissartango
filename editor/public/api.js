@@ -134,10 +134,21 @@ export const recentlyDecided = () =>
  * Capped, because this is every event forever and the site expects ~200 a
  * year. When the cap starts hiding things the answer is a search box, not a
  * bigger number.
+ *
+ * TWO CALLERS SINCE 2026-12-08, and they are not the same page: the admin
+ * queue, and `/event/` -- where it is the only thing that gives an organizer
+ * a route to their own events at all. RLS scopes the answer per caller, so
+ * neither one filters by organizer and neither one can get that wrong.
+ *
+ * `timezone` is selected for the second of them. An event carries its own
+ * zone, and a list that prints every row in Europe/Paris is an hour out on a
+ * stage in Buenos Aires. The queue asks for the same rows and ignores the
+ * column; see the note on `listWhen()` in event.js for why it is left that
+ * way there.
  */
 export const allEvents = (limit = 100) =>
   select(
-    'events?select=id,slug,title,formats,starts_at,city,status,needs_review' +
+    'events?select=id,slug,title,formats,starts_at,timezone,city,status,needs_review' +
     `&order=starts_at.desc&limit=${Number(limit)}`,
   );
 

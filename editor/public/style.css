@@ -304,6 +304,44 @@ a.btn { text-decoration: none; display: inline-block; }
 
 .decided { list-style: none; padding: 0; margin: 0.9rem 0 0; }
 .decided li { padding: 0.25rem 0; font-size: var(--t-body); }
+
+/*
+ * The organizer's own events, at the top of /event/.
+ *
+ * NOT `.decided`, which the queue uses for two read-only logs where a row is a
+ * line of record. Here every row is a NAVIGATION target, and this list is the
+ * only route an organizer has to the edit form at all -- so it has to show
+ * where one row ends and the next begins. The first version did reuse
+ * `.decided`, and the actions wrapped up into the title of the row above:
+ * legible as a log, muddled as a menu.
+ */
+.my-events { list-style: none; padding: 0; margin: var(--space-16) 0 0; }
+
+.my-events li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--rule);
+  /* --t-meta, not --t-body. The queue's `.decided` uses --t-body because it
+     is a short log you read; this is up to a hundred rows you SCAN for one of
+     them, and at --t-body almost every title wrapped onto a second line in
+     this shell's column. One step down is the difference between a row and a
+     paragraph. */
+  font-size: var(--t-meta);
+}
+
+/* The box's own heading is the boundary above the first row. */
+.my-events li:first-child { border-top: 0; }
+
+/* Grows, so the actions are pushed to the end and line up down the list. */
+.my-events .summary { flex: 1 1 14rem; }
+.my-events .when { color: var(--muted); }
+
+/* One unit: at a narrow width the pair drops to its own line together rather
+   than leaving "Modifier \00b7" stranded at the end of a title. */
+.my-events .acts { margin-left: auto; white-space: nowrap; }
 .muted { color: var(--muted); }
 
 .linkish {

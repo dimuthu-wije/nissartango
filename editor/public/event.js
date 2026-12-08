@@ -22,7 +22,7 @@
 
 import { getSession, hasSession, claimsOf } from '/auth.js';
 import {
-  myOrganizers, getEvent, createEvent, updateEvent,
+  myOrganizers, allEvents, getEvent, createEvent, updateEvent,
   listExceptions, addException, removeException, uploadEventImage,
   deleteEvent, deleteEventImage, AuthExpired,
 } from '/api.js';
@@ -1027,6 +1027,155 @@ function imageField(existing, isEdit = Boolean(existing)) {
   return wrap;
 }
 
+/**
+ * How many rows the list asks for. Compared against the answer below, so the
+ * cap is named once rather than written down twice and drifting.
+ */
+const EVENT_LIST_LIMIT = 100;
+
+/**
+ * A date for a LIST: "14 nov. 2026, 20:00".
+ *
+ * Shorter than queue.js's `when()`, which uses dateStyle 'full'. That reads
+ * well on a review card you are deciding about; a hundred of them in a row is
+ * a wall, and this list is navigation rather than reading.
+ *
+ * IN THE EVENT'S OWN ZONE, not Paris and not the reader's. queue.js hard-codes
+ * Europe/Paris and is deliberately left that way: the same `when()` there also
+ * formats created_at and updated_at, which are moments in the reader's day
+ * rather than in an event's, so one zone cannot serve both. A stage in Buenos
+ * Aires therefore reads correctly here and an hour out in the queue. Said out
+ * loud so that it is known rather than discovered.
+ *
+ * The fallback is for a zone Postgres accepts and ICU does not -- the column is
+ * validated against pg_timezone_names, which is not the browser's list. It
+ * appends the raw value, because a silently wrong hour is worse than an odd
+ * looking one.
+ */
+function listWhen(iso, tz) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const fmt = (zone) => new Intl.DateTimeFormat('fr-FR', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: zone,
+  }).format(d);
+  try {
+    return fmt(tz || 'Europe/Paris');
+  } catch {
+    return `${fmt('Europe/Paris')} (${tz})`;
+  }
+}
+
+/**
+ * Everything this account can open, so that "modifier" finally has a door.
+ *
+ * WHY THIS EXISTS. Until 2026-12-08 the only links to `/event/?id=<uuid>`
+ * anywhere in the editor were three in queue.js, and the queue is admin-only
+ * -- hidden by admin-only.js and refused by the page itself. So the edit form
+ * was reachable by the maintainer and by nobody else, while the database had
+ * granted every member both halves of the capability since 20260828190100:
+ *
+ *     events_member_select  using (is_member(organizer_id))
+ *     events_member_update  using / with check (is_member(organizer_id))
+ *
+ * The permission was there. The route was not. An organizer who created an
+ * event could not find it again without typing its uuid into the address bar,
+ * and editor/public/aide/ has been telling them to « ouvrez l'événement » since
+ * October -- three times, in three sections -- without ever being able to say
+ * from where. A guide promising a control that was never built is the same
+ * drift this repo keeps paying for, running in the other direction.
+ *
+ * NOT HIDDEN FROM THE ADMIN, even though the queue lists the same rows under
+ * « Tous les événements ». A page that behaves differently for the maintainer is
+ * a page whose organizer-facing half he never actually sees, which is the
+ * failure pending.js was written to end. Duplication is the cheaper mistake.
+ *
+ * ABOVE THE FORM. Somebody arriving to create scrolls past one line per event;
+ * somebody arriving to edit would otherwise scroll past twenty-odd fields, and
+ * editing is the half that had no door at all.
+ *
+ * THE SCOPING IS THE DATABASE'S. allEvents() asks for every event and RLS
+ * answers with the ones this caller may see, so there is no organizer filter
+ * here to get wrong -- and an admin correctly gets all of them.
+ *
+ * FILLED IN AFTER IT IS RETURNED, like exceptionsSection(). The create form
+ * must not wait on this round trip, and a list that fails to load must not take
+ * the form down with it.
+ */
+function yourEventsSection() {
+  const b = box('idle', 'Vos événements',
+    'Pour modifier, annuler ou compléter un événement déjà saisi, publié ou non.');
+  const status = el('p', 'Chargement…', 'note');
+  b.appendChild(status);
+
+  (async () => {
+    let events;
+    try {
+      events = await allEvents(EVENT_LIST_LIMIT);
+    } catch (err) {
+      if (err instanceof AuthExpired) return renderExpired();
+      // A FAILED QUESTION IS NOT AN EMPTY ANSWER. Printing "aucun
+      // événement" here would be a confident lie about somebody's own work,
+      // and it is the one thing this list must never say by accident.
+      status.textContent = `La liste n'a pas pu être chargée : ${err.message}`;
+      status.className = 'note bad-text';
+      return;
+    }
+
+    if (!events.length) {
+      status.textContent = 'Aucun événement pour l\'instant. La requête a bien '
+        + 'abouti et n\'a renvoyé aucune ligne : ce n\'est pas une erreur.';
+      return;
+    }
+
+    b.querySelector('h2').textContent = `Vos événements (${events.length})`;
+
+    const ul = el('ul', null, 'my-events');
+    for (const ev of events) {
+      const li = el('li');
+
+      // The state first, because it is the question an organizer opens this
+      // list with: is the thing I saved actually on the site yet?
+      const tags = el('span', null, 'tags');
+      tags.appendChild(el('span', STATUS_LABELS[ev.status] ?? ev.status,
+                          `tag tag-${ev.status}`));
+      if (ev.needs_review) tags.appendChild(el('span', 'à revoir', 'tag tag-flag'));
+      li.appendChild(tags);
+
+      const summary = el('span', null, 'summary');
+      summary.append(el('span', listWhen(ev.starts_at, ev.timezone), 'when'),
+                     el('span', ` — ${ev.title}`));
+      li.appendChild(summary);
+
+      // NAMED LINKS, not a clickable title. editor/public/aide/ is written for
+      // somebody following it literally -- « cliquez sur Modifier » -- and a
+      // title that happens to be a link is a control the guide cannot name.
+      const acts = el('span', null, 'acts');
+      const edit = el('a', 'Modifier', 'linkish');
+      edit.href = `/event/?id=${encodeURIComponent(ev.id)}`;
+      // Same pair the queue offers, for the same reason: three dates that are
+      // not a series are three events in this schema.
+      const dup = el('a', 'Dupliquer', 'linkish');
+      dup.href = `/event/?from=${encodeURIComponent(ev.id)}`;
+      acts.append(edit, el('span', ' · '), dup);
+      li.appendChild(acts);
+
+      ul.appendChild(li);
+    }
+    status.remove();
+    b.appendChild(ul);
+
+    // At the cap this list is a window, not an inventory, and must not read as
+    // one. allEvents()' own comment says the answer then is a search box.
+    if (events.length >= EVENT_LIST_LIMIT) {
+      b.appendChild(el('p',
+        `Seuls les ${EVENT_LIST_LIMIT} événements les plus récents sont listés.`,
+        'muted'));
+    }
+  })();
+
+  return b;
+}
+
 async function boot() {
   if (!out()) return;
   if (!hasSession()) return renderSignedOut();
@@ -1131,6 +1280,10 @@ async function boot() {
     wrap.appendChild(form);
 
     const frag = document.createDocumentFragment();
+    // Only on the bare create page. In edit mode the event you came for is
+    // already on screen, and a copy is a create form with a subject -- a list
+    // in either case would be offering a door you have just walked through.
+    if (!existing && !template) frag.appendChild(yourEventsSection());
     frag.appendChild(wrap);
     // Only when the event exists: an exception is keyed by its id.
     if (existing) frag.appendChild(exceptionsSection(existing.id, existing.timezone ?? 'Europe/Paris'));
