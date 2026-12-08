@@ -69,8 +69,14 @@ test('nothing at all is empty, not "undefined"', () => {
 });
 
 test('soiree exists, and every label is non-empty', () => {
-  // soiree is the reason this migration happened: every other value is tango
-  // vocabulary, and the agenda is tango-first, not tango-only.
+  // soiree is the reason that migration happened: every other value is tango
+  // vocabulary, and the agenda was then tango-first and not tango-only.
+  //
+  // It is TANGO ONLY since 2026-12-08, so the value has outlived its
+  // original reason. This test does not change: what it asserts is that the
+  // label exists and is non-empty, and `soiree` is still a legal value in
+  // the CHECK. The day it stops being one, the assertion below it -- FORMATS
+  // against the migrations -- is what will say so.
   assert.equal(FORMAT_LABELS.soiree, 'Soirée');
   for (const [slug, label] of Object.entries(FORMAT_LABELS)) {
     assert.ok(label && label.trim(), `${slug} has no label`);

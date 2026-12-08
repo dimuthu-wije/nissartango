@@ -198,7 +198,13 @@ const EVENTS = [
        teachers: ['Mauro Caiazza', 'Sol Cerquides'], extra_dates: [day(6)],
        payment_methods: ['especes', 'cb', 'cheque'],   // three, the longest line
        signup_url: 'https://example.org/inscription', body: BODY, organizer_id: org[1] }),
-  ev({ slug: `${day(6)}-bal-bachata-kizomba`, title: 'Bal bachata & kizomba',
+  // Was 'Bal bachata & kizomba' until 2026-12-08, when the agenda became TANGO
+  // ONLY. RETITLED, not deleted: what this row is here for is a `soiree` on its
+  // own, in a city that is not Nice, at a price with no member rate -- and none
+  // of that depends on the dance. A tango evening that is not a milonga is
+  // exactly the thin-but-real case `soiree` now covers, so the fixture should
+  // show one.
+  ev({ slug: `${day(6)}-soiree-portes-ouvertes`, title: 'Soirée portes ouvertes',
        starts_at: at(6, 21), formats: ['soiree'], city: 'Antibes',
        location_name: 'Salle des Associations', price_full: 12, organizer_id: org[2] }),
   // The slug said `demonstration` until 2026-10-17, left over from when this
@@ -239,8 +245,14 @@ const EVENTS = [
        starts_at: at(13, 22), formats: ['milonga', 'soiree'], city: 'Nice',
        location_name: 'Hôtel Westminster', price_full: 20, duration_minutes: 300,
        organizer_id: org[2] }),       // crosses midnight: "(le lendemain)"
-  ev({ slug: `${day(18)}-stage-de-danse-corse`, title: 'Stage de danse corse',
-       starts_at: at(18, 15), formats: ['stage'], city: 'Villefranche-sur-Mer',
+  // Was 'Stage de danse corse', retitled 2026-12-08 for the same reason. This
+  // is the ONLY row in the fixture with `duration_minutes: null`, which is the
+  // sanctioned shape for a schedule that one column cannot describe -- the page
+  // then prints a start and publishes no endDate at all. Deleting the row to
+  // get rid of the dance style would have taken that case with it.
+  ev({ slug: `${day(18)}-stage-technique-et-musicalite`,
+       title: 'Stage technique et musicalité', starts_at: at(18, 15),
+       formats: ['stage'], city: 'Villefranche-sur-Mer',
        location_name: 'Citadelle', price_full: 25, duration_minutes: null,
        organizer_id: org[2] }),        // no duration: the page shows only a start
   ev({ slug: `${day(26)}-festival-tango-cote-d-azur`,

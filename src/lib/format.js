@@ -7,11 +7,21 @@
 // two-part evening. That column was dropped on 2026-10-01 (20261001140000);
 // this is the only thing that answers the question now.
 //
-// `soiree` exists because this agenda is tango-FIRST, not tango-only
-// (confirmed 2026-10-01: bachata, kizomba and danse corse are on it on
-// purpose) and every other value is tango vocabulary. A Corsican dance evening
-// was stored as a `milonga`, and its page said so to a reader. "Milonga" is
-// what a tango social evening is called, not what any social evening is.
+// `soiree` WAS ADDED because this agenda was then tango-FIRST and not
+// tango-only (2026-10-01: bachata, kizomba and danse corse were on it on
+// purpose) while every other value is tango vocabulary. A Corsican dance
+// evening was stored as a `milonga`, and its page said so to a reader.
+// "Milonga" is what a tango social evening is called, not what any social
+// evening is.
+//
+// THAT PREMISE WAS REVERSED ON 2026-12-08. The agenda is TANGO ONLY and
+// AGENTS.md says so, which leaves this value without the reason it was
+// created for. It stays anyway, and is NOT quietly redefined: it still means
+// an evening of dancing that is not a milonga, which inside tango is a thin
+// case rather than an empty one. Removing a value is the migration shape
+// 20261012120000 proved has no clean deployment order, so it waits until
+// something actually wants the slot -- a legal value no row uses costs
+// nothing in the meantime.
 //
 // `spectacle` and `concert` arrived on 2026-12-03 (20261203120000) and are
 // NOT `demo` returning. A demonstration is three minutes inside a milonga and
