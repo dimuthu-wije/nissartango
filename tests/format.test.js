@@ -114,7 +114,10 @@ test('the footer names every format, and keeps naming them', () => {
   // The footer claims what the agenda covers. On 2026-12-03 it listed SEVEN of
   // the eight formats, and the missing one was `soirée` -- the only value that
   // exists for an evening which is not tango, absent from a sentence promising
-  // "les danses sociales". Nobody noticed because nothing was looking.
+  // "les danses sociales" -- a phrase the footer carried until 2026-12-08,
+  // when it was removed. Nobody noticed the gap because nothing was looking.
+  // This test is what looks now, and it asserts the FORMATS are named, not
+  // how the sentence around them is worded.
   //
   // SUBSTRING, LOWERCASED, so the prose stays prose: the footer pluralises
   // ("practicas", "soirées") and capitalises the first word, and none of that

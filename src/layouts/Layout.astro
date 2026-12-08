@@ -33,7 +33,17 @@ interface Props {
 }
 const {
   title,
-  description = "Agenda du tango et des danses sociales à Nice et sur la Côte d'Azur",
+  // "et des danses sociales" removed 2026-12-08, with the same phrase in the
+  // footer. This is what a search result and a link preview say about the
+  // site, so leaving it would have had Google describing the agenda one way
+  // while the page itself said another.
+  //
+  // NOT changed with it: the `alt` below and the words drawn into the social
+  // card by scripts/make-og-default.mjs. Those two are ONE unit -- the alt
+  // describes what the card's pixels actually say -- so editing the alt
+  // alone would make it a wrong description of a real image. They move
+  // together, when the card is regenerated, or not at all.
+  description = "Agenda du tango à Nice et sur la Côte d'Azur",
   lang = 'fr',
   image,
   canonical,
@@ -150,15 +160,23 @@ const og = image ?? {
     <footer>
       {/* EVERY format, in the canonical badge order of src/lib/format.js, and
           tests/format.test.js fails if one is missing. Until 2026-12-03 this
-          listed seven of eight: `soirée` was the omission, which is backwards
-          -- it is the one value that exists for an evening that is NOT tango,
-          in a sentence promising "les danses sociales". `spectacle` and
+          listed seven of eight: `soirée` was the omission, and `spectacle` and
           `concert` were added the same day and would have gone missing the
           same silent way. A claim about what the agenda covers is the kind of
-          sentence that rots without anything noticing, so now something does. */}
+          sentence that rots without anything noticing, so now something does.
+
+          THE SENTENCE NO LONGER SAYS "et des danses sociales", removed
+          2026-12-08 at the maintainer's request, and that cost this comment
+          its original argument for `soirée`: it used to be "the one value for
+          an evening that is NOT tango, in a sentence promising les danses
+          sociales". The promise is gone; the format has not changed meaning,
+          and the list below is a list of FORMATS rather than of dance styles,
+          so it still belongs. Worth knowing the phrase survives in three
+          other places -- the meta description and OG alt above, and the words
+          drawn into the social card by scripts/make-og-default.mjs. */}
       <p class="what">
-        nissARTango — l'agenda du tango et des danses sociales à Nice et sur la
-        Côte d'Azur. Cours, practicas, spectacles, concerts, milongas, stages,
+        nissARTango — l'agenda du tango à Nice et sur la Côte d'Azur.
+        Cours, practicas, spectacles, concerts, milongas, stages,
         festivals, marathons, encuentros et soirées.
       </p>
       <p class="invite">
