@@ -608,6 +608,81 @@ leave it out of git: nothing in one should need a secret to be useful.
    no CI in this repo at all. The filter does not make that worse; it does
    make it easier to forget.
 
+12. **A trigger that writes to ANOTHER table carries the CALLER's privileges.**
+   So a deliberately withheld column and a trigger that writes it are a
+   contradiction that compiles, deploys, passes every test here, and then
+   fails in production as a permission error naming a table the caller never
+   wrote to.
+
+   Measured 2026-12-08 on both projects, by the check that now exists because
+   of it (`grants_check.sql` 14):
+
+       before   invoker/owner-may-write     dev and prod
+       after    definer/owner-may-write     dev and prod
+
+   What happened: `t30_event_exceptions_flag_parent` fires on
+   `event_exceptions` and does a REAL statement against another table —
+   `update public.events set needs_review = true`. The function was created
+   INVOKER, so that UPDATE was privilege-checked as `authenticated`, to whom
+   `needs_review` is refused on purpose (`20260828190100`, whose own comment
+   says "set by trigger, cleared by mark_reviewed"). The trigger asked for
+   exactly the one column the schema spends a paragraph withholding. An
+   organizer reported it on 2026-12-08; it had been broken since 2026-08-28,
+   and `20261208120000` fixes it with `security definer`.
+
+   **The error message points at the wrong thing, and that is the signature.**
+
+       Refusé : permission denied for table events
+
+   `events` is named while the write was to `event_exceptions`. Worth reading
+   twice, because a GRANT failure and an RLS failure look nothing alike once
+   you know: **RLS returns no rows; a grant says "permission denied for
+   table".** Reading this one as row security sends you to the policies, which
+   are correct, and the policies are where you will stay.
+
+   **"The sibling trigger does the same thing and is fine" is not evidence.**
+   `events_flag_review()` writes `needs_review` too and needed none of this:
+   it assigns to `NEW` in a BEFORE trigger, which is not a statement and
+   carries no privilege check at all. Only a trigger reaching ACROSS to
+   another table does. The two look identical in a diff and are governed by
+   different rules.
+
+   **Being the admin does not reveal it.** `is_admin()` widens ROW reach; it
+   is not a different role and holds no extra column privileges. The
+   maintainer is `authenticated` too and was refused identically — for three
+   and a half months, without noticing, because there are two cancellation
+   paths and only one was broken: cancelling a whole event writes
+   `cancelled_at`, which IS a granted column, so the feature looked fine.
+
+   **Nothing in the suite caught it because every exception row in
+   `supabase/tests/` is inserted as `postgres` while seeding.** Not one insert
+   ran as `authenticated`, so 117 in-database assertions and 42 HTTP proofs
+   all stepped over it. A test that only ever writes as the owner cannot see a
+   caller's grant. `rls_tests.sql` now does that insert as an ordinary editor,
+   on an APPROVED parent — the status matters, because the trigger's update is
+   guarded by `status = 'approved'` while a grant is checked at executor
+   startup whatever the WHERE matches, so a pending parent fails identically
+   and proves nothing.
+
+   So, when adding or changing a trigger: **the column-level grants are the
+   whitelist, and a trigger that crosses tables has to be read against them.**
+   The fix is `security definer` with `search_path` pinned — never widening
+   the grant, which here would have let an organizer clear their own review
+   flag and quietly ended the moderation queue.
+
+   Two things about the check that replaced the guessing. It asserts BOTH
+   halves — DEFINER *and* that the owner can write the column — because
+   DEFINER owned by a role that also lacks the column is just as broken and
+   would read PASS on `prosecdef` alone. And checks 4 and 14 only mean
+   anything together: 4 says the column is out of reach, 14 says the trigger
+   does not need it to be. Loosen either alone and the other becomes a bug
+   report.
+
+   One last instrument, free and already deployed: `build-info.json` carried
+   `"exceptions": 0` throughout, which was not a quiet database — it was the
+   whole feature never once completing. A count that has never left zero is
+   worth a second look at the path that is supposed to raise it.
+
 ## Branches, and what actually deploys
 
 **`main` is the production branch, and pushing to it is a deploy.** Everything
