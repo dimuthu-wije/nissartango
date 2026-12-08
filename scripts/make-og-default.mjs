@@ -26,6 +26,18 @@
  * og:description carries the same words to anything that reads markup rather
  * than pixels.
  *
+ * THAT LINE READ "Agenda du tango et des danses sociales à Nice" until
+ * 2026-12-08, when the agenda became TANGO ONLY (AGENTS.md). It does NOT say
+ * "et sur la Côte d'Azur" like the meta description does, because the lockup
+ * above it already sets CÔTE D'AZUR in paths -- the card would say the coast
+ * twice.
+ *
+ * REGENERATE AND COMMIT THE JPEG WHENEVER THIS STRING CHANGES, and fix the
+ * og:image:alt in src/layouts/Layout.astro in the same breath. The alt
+ * describes what these pixels say, so the two are one unit: changing the alt
+ * alone makes it a wrong description of a real image, and changing the card
+ * alone leaves the alt describing a card that no longer exists.
+ *
  * NO COLOURED BAND. This had a 10px accent strip across the top. The design
  * system rations colour and takes structure from rules rather than panels
  * (docs/DESIGN.md), and the lockup already carries the only orange on the
@@ -77,7 +89,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
   </g>
   <rect x="${MARGIN}" y="${ruleY}" width="${W - MARGIN * 2}" height="1" fill="${RULE}"/>
   <text x="${MARGIN}" y="${ruleY + 62}" font-family="Inter, Helvetica Neue, Helvetica, Arial, sans-serif"
-        font-size="36" font-weight="500" fill="${MUTED}">Agenda du tango et des danses sociales à Nice</text>
+        font-size="36" font-weight="500" fill="${MUTED}">Agenda du tango argentin à Nice</text>
   <text x="${MARGIN}" y="${H - 74}" font-family="Inter, Helvetica Neue, Helvetica, Arial, sans-serif"
         font-size="28" font-weight="500" fill="${ACCENT_TEXT}" letter-spacing="2">NISSARTANGO.FR</text>
 </svg>`;
