@@ -194,6 +194,55 @@ with no fallback, because `site_url` IS the fallback. It cost nothing only
 because the built-in mail sender could reach exactly one person. The lesson is
 kept below rather than deleted.
 
+### Sessions and token lifetime
+
+**Read from the dashboard 2026-12-08** — Authentication → Sessions, production
+`eqcgeqzzuzcwrflwasjo`:
+
+| | prod | effect |
+|---|---|---|
+| Enforce single session per user | **off** | signing in on a phone does not end the laptop's session |
+| Time-box user sessions | **off** | no fixed lifetime; a session does not end just because it is old |
+| Inactivity timeout | **off** | a session does not end because nobody used it |
+| Access token (JWT) expiry | **3600 s** | the access token; the refresh token outlives it |
+
+**Dev was not read.** Nothing in the editor depends on it — `target.js` sends
+everything but `editor.nissartango.fr` to dev, and a dev session ending early
+costs a magic link — so it is an unknown rather than an assumption.
+
+**Why this is written down at all.** On 2026-12-08 the question was "once an
+organizer is registered, must they request a link every time?" The code
+answers most of it — `auth.js` keeps the session in `localStorage` and
+`getSession()` spends the refresh token rather than asking for a new link — but
+the three switches above can overrule it, and they lived nowhere. The answer
+given was therefore incomplete, and `editor/public/aide/` now promises an
+organizer **« Ensuite, vous restez connecté »**. That promise rests on this
+table. Turn on a time-box or an inactivity timeout and the guide becomes wrong
+in a way nothing in the repo will notice.
+
+**This row is weaker evidence than the rest of this file, and it should say
+so.** It was read off a dashboard by a person, not measured:
+
+- `/auth/v1/settings` does not expose any of it. Measured the same day with the
+  anon key — it returns `disable_signup`, `mailer_autoconfirm`,
+  `phone_autoconfirm`, `sms_provider`, `saml_enabled`,
+  `saml_private_key_next_configured`, `passkeys_enabled` and the `external`
+  provider list, and **nothing** whose name contains session, jwt, exp,
+  timeout or refresh.
+- `auth.sessions.not_after` would settle the time-box from data, and the
+  refresh-token trail would show rotation. That read was refused in the session
+  where this was written, so neither was done.
+
+So treat the table as true on 2026-12-08 and not self-maintaining. A dashboard
+toggle leaves no trace in git, in a migration, or in any probe this repo runs.
+
+**The 3600 is load-bearing in code**, which is the one part of this that a test
+would catch: `editor/public/expiry.js` sets `SKEW_MS = 60_000` and its comment
+justifies sixty seconds as "far shorter than the hour a token lives". Shorten
+the JWT expiry materially and that reasoning stops holding — the skew becomes a
+large fraction of the lifetime and the editor refreshes on nearly every
+request.
+
 ### How to read this configuration back without sending an email
 
 `/auth/v1/settings` does not expose `site_url`, and the dashboard is not
