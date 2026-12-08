@@ -108,6 +108,24 @@ test('every footer calls /event/ what the guide calls it', () => {
   assert.equal(found, pages.length, `expected one /event/ link per footer, found ${found}`);
 });
 
+test("the guide's \u00ab deux temps \u00bb is the code's gate, not a convention", () => {
+  // The guide tells an organizer that an exception cannot be entered while
+  // creating -- that it is always a second pass, even when the skipped date is
+  // known in advance. That is true only because exceptionsSection() is gated on
+  // the event existing, which it has to be: an exception row is keyed by
+  // event_id and the database assigns none until the insert.
+  //
+  // If that gate ever goes, the guide does not become merely out of date. It
+  // keeps telling people to save and reopen when they no longer need to, which
+  // is advice they can follow forever without discovering it is wrong.
+  assert.match(EVENT_JS,
+    /if \(existing\) frag\.appendChild\(exceptionsSection\(/,
+    'the Exceptions section is no longer gated on the event existing — '
+    + 'the guide still says it is always two passes');
+  assert.ok(fold(AIDE).includes('en deux temps'),
+    'the guide no longer warns that an exception is a second pass');
+});
+
 test('every editor page that links /event/ is a page that exists', () => {
   // Cheap, and it is the half a text assertion can honestly cover: the routes
   // named above are directories on disk, so a rename shows up here rather than
