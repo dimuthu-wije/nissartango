@@ -40,9 +40,22 @@ const images = import.meta.glob<{ default: ImageMetadata }>(
 
 const { soon, later, standing, organizers, archived } = await loadAgenda();
 const nothingAtAll = soon.length === 0 && later.length === 0 && standing.length === 0;
+
+// "et des danses" removed 2026-12-09 -- a day after the meta description
+// one line below it in the rendered head, and a week after the lede on this
+// very page. Layout.astro's comment on that description says leaving it
+// would have had Google describing the agenda one way while the page said
+// another; this is the HEADLINE of the same search result, and of the same
+// link preview on Facebook and WhatsApp, which is where this site is
+// actually shared. The stale half was the half set in bold.
+//
+// Plain "tango", not "tango argentin", to match that description rather
+// than the lede. Two renderings of the scope in one <head> is the fault
+// being fixed, not a style to extend.
+const title = 'Nissartango — Agenda du tango à Nice';
 ---
 
-<Layout title="Nissartango — Agenda du tango et des danses à Nice">
+<Layout title={title}>
   {/* NOT exhaustive, deliberately, and so NOT bound by a test the way the
       footer is. This is a hook: it names what somebody arriving is likeliest
       to be looking for, and festival, marathon and encuentro are left out

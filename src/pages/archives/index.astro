@@ -54,9 +54,16 @@ for (const row of archived) {
 const years = [...byYear.keys()].sort((a, b) => b - a);
 
 const title = 'Archives — événements passés et annulés | Nissartango';
+
+// "des danses" -> "du tango" on 2026-12-09, the last page-level string
+// carrying the pre-TANGO-ONLY scope. "à Nice et sur la Côte d'Azur" rather
+// than the "de Nice et de la Côte d'Azur" it had: "l'agenda du tango de
+// Nice" reads as tango BELONGING to Nice, an ambiguity "des danses" did not
+// have, and the phrasing now matches Layout.astro's default description.
+const description = "Les événements passés et annulés de l'agenda du tango à Nice et sur la Côte d'Azur.";
 ---
 
-<Layout title={title} description="Les événements passés et annulés de l'agenda des danses de Nice et de la Côte d'Azur.">
+<Layout title={title} description={description}>
   <h1>Archives</h1>
   <p class="intro">
     Les événements qui ont eu lieu, et ceux qui ont été annulés.
