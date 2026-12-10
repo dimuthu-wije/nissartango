@@ -880,6 +880,48 @@ fake events had never left the laptop.
    its own cancellation in "À venir" — so the first thing a visitor reads is
    something that is not happening.
 
+   **Re-measured 2026-12-10, and the agenda is now ONE event**, not two: a
+   single `approved` row, `MILONGA LA LOCA`, owned by Ka & Jeff. Nothing
+   pending, nothing rejected — read from `public.events` and not from
+   `events_public`, so that covers all three statuses. `organizers` holds four.
+
+   **THREE THINGS BLOCK OR BITE THE MOMENT SOMEBODY STARTS ENTERING EVENTS**,
+   all measured 2026-12-10 and none of them visible from the site:
+
+   - **Nissartango's three social handles are Bicilonga's**, and its website is
+     `tango-guinguette.com`:
+
+         Nissartango  site=https://tango-guinguette.com/
+                      ig=bicilonga  fb=bicilonga  tt=bicilonga
+
+     Invisible TODAY, and that is the trap: Nissartango owns no event, so
+     nothing renders them. The live event belongs to Ka & Jeff and correctly
+     shows `kajefftango` / `tangonicekajeff` — confirmed in the served HTML.
+     These three were filled on 2026-10-01 to prove the template renders them
+     (see the struck item above, which records them as Nissartango's); the
+     proof worked and the test data stayed. The first Nissartango event
+     published will link a reader to another organizer's Instagram.
+
+   - **Chantal and Bicilonga have no members at all**, so neither appears in
+     the event form's organizer menu — not even for the admin. See item 7,
+     whose claim about this biting nobody is corrected there.
+
+         Ka & Jeff   1 member      Chantal     0 members
+         Nissartango 1 member      Bicilonga   0 members
+
+   - **The Bicilonga organizer row outlived its events.** The row is still
+     there with zero events and zero members. WHEN its events went is not
+     recorded and cannot be recovered — a deleted row leaves no trace, so the
+     only honest statement is that they were gone by the time production was
+     read on 2026-12-10. `organizers` carries no delete grant to
+     `authenticated` by design, so the row goes by SQL. Its flyer is
+     presumably still an orphan in the private `event-images` bucket —
+     storage has no cascade.
+
+   None of the three is written down anywhere else. They were found by reading
+   production while answering "add real events", which is the honest order:
+   the bottleneck is not the form, it is the four rows behind it.
+
    This entry used to say "~~DONE 2026-10-01, 11 events by 3 organizers~~" and
    listed two fixes owed on **Bicilonga** and **Milonga de Cécile**. Neither
    event exists any more: the 11 were the maintainer's own test data and were
@@ -983,9 +1025,23 @@ fake events had never left the laptop.
    are different questions: an admin who is not a member of an organizer can
    edit it (`organizers_admin_all`) but will not see it listed, and must reach
    it by its `/organizer/?id=…` URL. Left that way on 2026-10-03, deliberately
-   — the maintainer is a member of every organizer there is, so it bites
+   — the maintainer was then a member of every organizer there was, so it bit
    nobody, and splitting the two means a second query plus a role check for a
-   case that does not exist yet. It became visible that day: the list used to be
+   case that did not exist yet.
+
+   **THAT PREMISE EXPIRED, measured 2026-12-10: two of the four organizers
+   have no members at all** — Chantal and Bicilonga, both at zero. So the case
+   that "does not exist yet" exists now, and the admin cannot pick Chantal in
+   the event form's organizer menu however much RLS would let him write her
+   row. The cheap fix is a membership row, not the split; the split is still
+   the right call and is still not urgent. What has changed is that this
+   paragraph can no longer be read as "nobody is affected" — it is "nobody is
+   affected as long as every organizer has a member", and nothing enforces
+   that.
+
+   A claim of the form "it bites nobody because X" is a measurement with an
+   expiry date, and this one lapsed without a word for an unknown length of
+   time; `organizer_members` is one query away. It became visible that day: the list used to be
    unfiltered and RLS's `or is_admin()` showed an admin every organizer through
    OTHER people's membership rows, which was also what made the same organizer
    appear once per member.
