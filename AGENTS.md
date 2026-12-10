@@ -193,6 +193,43 @@ why the constraint is written that way and not as `formats <> array['cours']`.
 Distinctness in general is still unenforceable (0A000), so `{milonga,milonga}`
 remains legal and `formatsOf()` is still what collapses it.
 
+**APPLIED TO BOTH PROJECTS ON 2026-12-10**, editor first, then dev, then prod.
+`supabase migration list` reads `{"local":"20261210120000","remote":
+"20261210120000"}` on each. Verified three ways per project rather than on the
+push's own word, and the third is the only one that proves the constraint
+BITES:
+
+    migration list            it is in the history, read from the table
+    pg_get_constraintdef      CHECK ((NOT ('cours' = ANY (formats)))
+                                     OR (cardinality(array_remove(formats,
+                                                     'cours')) > 0))
+    a rolled-back insert      cours alone -> refused, naming the constraint
+                              cours+practica -> accepted
+
+**The count that gated it settles the snapshot question too.** Production, read
+from `public.events` and NOT from `events_public`, so `pending` and `rejected`
+are included: **1 event, 0 carrying `cours` at all.** The migration's own header
+had to caveat its figure because it came from the local snapshot, which is built
+from the approved-only view; this is the reading that does not need the caveat,
+and it agrees. Dev was not empty either — 1 organizer, 3 events from
+`seed-dev-editor.sh` — so `add constraint` validated against real rows on both.
+
+**THE CHECKSUM DID NOT MOVE, and that is correct here.** `content_checksum`
+reads `3852215eb0e9a755045f145c6eadffd1` in the database and in the deployed
+`build-info.json`, so the poller did not fire and nothing was rebuilt. Gotcha 9
+ends by saying a schema change reaching a public view moves the digest although
+no content changed; **this is the counter-case, and the pair is the rule**: the
+digest is over each row's TEXT, so recreating a view or appending a column moves
+it and a constraint does not. A non-move after a migration like this one is the
+expected reading, not a failed deploy.
+
+**The monthly grid of classes-only, designed the same morning, is dead by
+construction** and is NOT a to-do. Reviving it means dropping this constraint
+FIRST — one line, which is why it is a third constraint rather than a
+redefinition of `events_formats_known`. Decide it on the argument above, not on
+the grid: the objection that a standalone weekly class is a real and common
+thing did not stop being true when the rule was chosen.
+
 `formats` is `not null`, constrained by `events_formats_known` (containment, not
 an enum — see the comment in `20260930120000`) and bounded at three. The labels
 live in `src/lib/format.js`, copied verbatim to `editor/public/format.js`, with
@@ -541,6 +578,15 @@ leave it out of git: nothing in one should need a secret to be useful.
    even though no content changed — the digest is over each row's full text.
    Counts unchanged and digest moved is the signature; the poller rebuilds
    within ten minutes on it.
+
+   **But not every schema change does, and the two halves are one rule.**
+   `20261210120000` added a CHECK constraint: no view recreated, no row text
+   altered, so the digest did NOT move and the poller correctly did nothing —
+   measured on both sides, 2026-12-10, in the Content model above. So the
+   question to ask is not "did the digest move" but "did this migration touch
+   a public view's TEXT": appending a column or recreating a view moves it, a
+   constraint does not. Reading a non-move here as a failed push sends you
+   looking for a migration that applied perfectly.
 10. **`public/_redirects` is generated and gitignored.** It comes from
    `events.legacy_slugs` via `scripts/fetch-content.mjs` on every build. Do not
    edit it and do not commit it: the copy on disk is output. It was hand-written
