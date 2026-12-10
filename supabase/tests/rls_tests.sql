@@ -142,7 +142,7 @@ select check_eq('anon sees exceptions of published events only',
 -- the auto-updatable-view trap
 select must_fail('anon cannot write through events_public',
   $$insert into public.events_public (slug, title, formats, starts_at, organizer_id)
-    values ('x','X',array['cours'], now(), '0a000000-0000-0000-0000-0000000000aa')$$);
+    values ('x','X',array['milonga'], now(), '0a000000-0000-0000-0000-0000000000aa')$$);
 select must_fail('anon cannot write through organizers_public',
   $$update public.organizers_public set name = 'pwned'$$);
 
@@ -193,24 +193,24 @@ select check_eq('another organizer''s event cannot be edited',
 
 select must_fail('an editor cannot self-publish on insert',
   $$insert into public.events (title, formats, starts_at, organizer_id, status)
-    values ('Auto-publiée',array['cours'], timestamptz '2026-10-01 20:00+02',
+    values ('Auto-publiée',array['milonga'], timestamptz '2026-10-01 20:00+02',
             '0a000000-0000-0000-0000-0000000000aa', 'approved')$$);
 select must_fail('nor insert for an organizer they do not belong to',
   $$insert into public.events (title, formats, starts_at, organizer_id)
-    values ('Chez Rosa',array['cours'], timestamptz '2026-10-01 20:00+02',
+    values ('Chez Rosa',array['milonga'], timestamptz '2026-10-01 20:00+02',
             '0b000000-0000-0000-0000-0000000000bb')$$);
 
 insert into public.events (title, formats, starts_at, organizer_id)
-values ('Nouveau cours', array['cours'], timestamptz '2026-10-01 19:00+02',
+values ('Nouvelle milonga', array['milonga'], timestamptz '2026-10-01 19:00+02',
         '0a000000-0000-0000-0000-0000000000aa');
 select check_eq('a legitimate insert lands as pending, owned by them',
   (select status::text || '/' || (created_by = 'b0b00000-0000-0000-0000-000000000002')::text
-     from public.events where title = 'Nouveau cours'), 'pending/true');
+     from public.events where title = 'Nouvelle milonga'), 'pending/true');
 
 select check_eq('an editor cannot delete a published event',
   touched($$delete from public.events where id = 'e0000000-0000-0000-0000-00000000000a'$$), '0');
 select check_eq('but may delete their own draft',
-  touched($$delete from public.events where title = 'Nouveau cours'$$), '1');
+  touched($$delete from public.events where title = 'Nouvelle milonga'$$), '1');
 
 select must_fail('an editor cannot approve anything',
   $$select public.approve_event('e0000000-0000-0000-0000-00000000000b')$$);

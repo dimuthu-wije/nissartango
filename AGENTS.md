@@ -152,6 +152,47 @@ breaks nothing in a deployed editor that does not offer it yet, so it is
 AGENTS.md's ordinary **migration first, editor second**. Only a statement that
 also removes a value has no safe order.
 
+**`cours` MAY NOT BE AN EVENT'S ONLY FORMAT since 2026-12-10**
+(`20261210120000`, `events_cours_not_alone`). A class is part of an event and
+never the event itself, so ticking Cours requires saying what it is a class
+within — the practica after it, the soirée it opens, the stage it belongs to.
+Decided by the maintainer on 2026-12-10, replacing a monthly grid of
+classes-only that had been designed the same morning and that this rule makes
+permanently empty.
+
+**The objection is recorded because it has a predictable bill.** A weekly class
+with nothing after it is a common thing on this coast, and the constraint does
+not remove the case — it makes it unsayable. Somebody who wants their Tuesday
+beginners' class listed will tick a SECOND box that is not true, and the agenda
+will advertise a practica nobody runs. That is the old `type` enum's failure
+exactly: a Corsican dance evening stored as a `milonga` because no other value
+fit, and its page saying so to a reader. **So the first mis-tagged class is this
+decision's bill, not an organizer's mistake** — which is the whole reason this
+paragraph exists rather than a note saying the rule was added.
+
+**It deploys EDITOR FIRST, migration second** — the mirror image of the
+paragraph above, and the reason the distinction is worth having at all. An
+addition breaks nothing in an editor that does not offer the value yet. A
+RESTRICTION has two orders and only one is harmless: migration first leaves the
+database refusing what the form still offers, as a 23514 whose message nothing
+on screen explains, while editor first leaves the form refusing what the
+database would still have taken. So: **adding a value is migration-first,
+removing a possibility is editor-first.**
+
+Three things it is NOT: it does not touch `events_formats_known` or the length
+bound; it is a separate constraint so reverting is a one-line drop; and it is
+deliberately not named `events_formats_*`, because `tests/format.test.js` finds
+the value list by matching `events_formats_known[\s\S]*?array[...]` over the
+concatenated migrations and a sibling with that prefix would be a trap for the
+regex.
+
+It also made one existing comment false, which is the dependency worth knowing:
+`tests/format.test.js` said the CHECK "cannot refuse `['cours','cours']`". It
+can now — `cardinality(array_remove(formats,'cours')) > 0` fails on it, which is
+why the constraint is written that way and not as `formats <> array['cours']`.
+Distinctness in general is still unenforceable (0A000), so `{milonga,milonga}`
+remains legal and `formatsOf()` is still what collapses it.
+
 `formats` is `not null`, constrained by `events_formats_known` (containment, not
 an enum — see the comment in `20260930120000`) and bounded at three. The labels
 live in `src/lib/format.js`, copied verbatim to `editor/public/format.js`, with
@@ -1555,12 +1596,21 @@ were editing the live agenda.
 Verification:
 
 ```
-./scripts/test-schema.sh          # 156 in-database assertions, local only
+./scripts/test-schema.sh          # 159 in-database assertions, local only
 ./scripts/create-test-users.sh    # test accounts (local only, deletes/recreates)
 ./scripts/prove-rls.sh            # 44 HTTP proofs with the anon key
 ```
 
-**156 was MEASURED on 2026-12-08**, two ways that agree: 156 `ok` lines out of
+**159 MEASURED on 2026-12-10**, when `20261210120000` added three — both
+readings again, and they agree: 159 `ok` lines out of a passing run (`ALL SCHEMA
+TESTS PASSED`, `ALL RLS TESTS PASSED`), and 159 static calls. This paragraph
+stood for an hour saying 159 was the count WRITTEN and not seen to pass, because
+Docker was down when the number changed; that was true when written and is the
+right thing to write in that state. It is corrected rather than deleted, because
+the shape recurs: a count edited alongside the assertions is a claim, and only a
+run settles it.
+
+**156 was MEASURED on 2026-12-08**, two ways that agreed: 156 `ok` lines out of
 a passing run, and 156 `check_eq` / `must_fail` / `must_fail_code` calls across
 the two suite files. That line said **117** until then — stale by 33, which is
 several rounds of assertions added without anybody touching it, and it had been

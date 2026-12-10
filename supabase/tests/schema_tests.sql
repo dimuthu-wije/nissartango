@@ -132,16 +132,16 @@ select must_fail_code('escape hatch does not leak past commit',
 -- === recurrence + timezone validation ======================================
 select must_fail('recurrence_end without a series',
   $$insert into public.events (title, formats, starts_at, organizer_id, recurrence_end)
-    values ('X',array['cours'], now(), '22222222-2222-2222-2222-222222222222', current_date)$$);
+    values ('X',array['milonga'], now(), '22222222-2222-2222-2222-222222222222', current_date)$$);
 
 select must_fail_code('recurrence_end before the first occurrence',
   $$insert into public.events (title, formats, starts_at, organizer_id, recurrence, recurrence_end)
-    values ('X',array['cours'], timestamptz '2026-09-01 20:00+02',
+    values ('X',array['milonga'], timestamptz '2026-09-01 20:00+02',
             '22222222-2222-2222-2222-222222222222', 'weekly', date '2026-08-01')$$, 'NT004');
 
 select must_fail_code('unknown timezone',
   $$insert into public.events (title, formats, starts_at, organizer_id, timezone)
-    values ('X',array['cours'], now(), '22222222-2222-2222-2222-222222222222', 'Europe/Nice')$$, 'NT003');
+    values ('X',array['milonga'], now(), '22222222-2222-2222-2222-222222222222', 'Europe/Nice')$$, 'NT003');
 
 -- === extra_dates (20261001150000) ==========================================
 -- Two date generators on one row is a thing no reader of this schema could
@@ -151,23 +151,48 @@ select must_fail_code('unknown timezone',
 -- so those live in validate.js and in occurrences.js instead.
 select must_fail('extra_dates on a recurring event',
   $$insert into public.events (title, formats, starts_at, organizer_id, recurrence, recurrence_end, extra_dates)
-    values ('X',array['cours'], timestamptz '2026-09-01 20:00+02',
+    values ('X',array['milonga'], timestamptz '2026-09-01 20:00+02',
             '22222222-2222-2222-2222-222222222222', 'weekly', date '2026-10-01',
             array['2026-09-05']::date[])$$);
 
 select must_fail('more than thirty extra dates',
   $$insert into public.events (title, formats, starts_at, organizer_id, extra_dates)
-    values ('X',array['cours'], timestamptz '2026-09-01 20:00+02',
+    values ('X',array['milonga'], timestamptz '2026-09-01 20:00+02',
             '22222222-2222-2222-2222-222222222222',
             (select array_agg((date '2026-09-02' + n)) from generate_series(1,31) n))$$);
 
 select must_fail('negative price',
   $$insert into public.events (title, formats, starts_at, organizer_id, price_full)
-    values ('X',array['cours'], now(), '22222222-2222-2222-2222-222222222222', -5)$$);
+    values ('X',array['milonga'], now(), '22222222-2222-2222-2222-222222222222', -5)$$);
 
 select must_fail('postal code must be 5 digits',
   $$insert into public.events (title, formats, starts_at, organizer_id, location_postal_code)
-    values ('X',array['cours'], now(), '22222222-2222-2222-2222-222222222222', '06 000')$$);
+    values ('X',array['milonga'], now(), '22222222-2222-2222-2222-222222222222', '06 000')$$);
+
+-- === formats (20261210120000) ==============================================
+-- A class accompanies an event and cannot be its only type, decided
+-- 2026-12-10. These are the only in-database assertions this column has ever
+-- had: events_formats_known and the length bound are watched by
+-- tests/format.test.js, which reads the migrations rather than the database --
+-- so a constraint that failed to deploy would have gone unnoticed here.
+select must_fail('cours cannot be the only format',
+  $$insert into public.events (title, formats, starts_at, organizer_id)
+    values ('X',array['cours'], now(), '22222222-2222-2222-2222-222222222222')$$);
+
+-- Why the CHECK uses array_remove and not `formats <> array['cours']`:
+-- duplicates are legal -- a CHECK may not hold the subquery distinctness needs
+-- (0A000) -- and they collapse to "Cours" in format.js, so the simpler form
+-- would have let this one straight through.
+select must_fail('nor the only one twice over',
+  $$insert into public.events (title, formats, starts_at, organizer_id)
+    values ('X',array['cours','cours'], now(), '22222222-2222-2222-2222-222222222222')$$);
+
+insert into public.events (title, formats, starts_at, organizer_id)
+values ('Cours puis practica', array['cours','practica'],
+        timestamptz '2026-09-10 19:00+02', '22222222-2222-2222-2222-222222222222');
+select check_eq('but a class with something after it is fine',
+  (select array_to_string(formats, '+') from public.events where title = 'Cours puis practica'),
+  'cours+practica');
 
 -- === status / needs_review =================================================
 select check_eq('status defaults to pending',

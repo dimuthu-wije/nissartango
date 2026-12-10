@@ -464,8 +464,13 @@ function buildForm(organizers, existing, isEdit = Boolean(existing)) {
   form.appendChild(checkboxSet('formats', 'Type', FORMATS,
     formatsOf(existing ?? {}), {
       required: true,
-      hint: 'Plusieurs si la soirée en combine — un cours suivi d\'une soirée, '
-          + 'une practica puis une milonga.',
+      // The hint carries the RULE and not just the possibility, because
+      // validate() refuses `cours` alone (events_cours_not_alone,
+      // 2026-12-10) and a refusal a reader could have avoided is a
+      // refusal the form owed them in advance.
+      hint: 'Plusieurs si la soirée en combine — une practica puis une '
+          + 'milonga, un spectacle puis une soirée. Un cours ne se coche '
+          + 'jamais seul : il accompagne ce qui a lieu autour.',
     }));
   // Teachers are part of "who", and moving prices out of "Détails" had left
   // that section holding this one field under a heading that said nothing.

@@ -266,8 +266,19 @@ const EVENTS = [
        location_name: 'Palais de l’Europe', price_full: 15, organizer_id: org[2] }),
 
   // --- regulars, the "furniture" half ---
-  ev({ slug: `${day(1)}-cours-debutants`, title: 'Cours débutants du lundi',
-       starts_at: at(1, 19, 30), formats: ['cours'], city: 'Nice', recurrence: 'weekly',
+  // WAS formats: ['cours'] until 2026-12-10, when events_cours_not_alone made
+  // that illegal -- a class is part of an event and never the event itself. The
+  // fixture must not render a state the database refuses, or it becomes a tool
+  // for designing against something that cannot happen.
+  //
+  // The TITLE moved with it, and that is the point rather than tidiness. The
+  // badge now reads "Cours · Soirée", so a title still saying only "Cours
+  // débutants du lundi" would be the fixture committing the exact mislabelling
+  // 20261210120000's header says this rule risks -- and the agenda would be
+  // designed against it.
+  ev({ slug: `${day(1)}-cours-debutants`, title: 'Cours débutants puis soirée',
+       starts_at: at(1, 19, 30), formats: ['cours', 'soiree'], city: 'Nice',
+       recurrence: 'weekly',
        recurrence_end: day(240), location_name: 'MJC Magnan', price_full: 15,
        duration_minutes: 90 }),
   ev({ slug: `${day(2)}-practica-du-mardi`, title: 'Practica du mardi',

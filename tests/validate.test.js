@@ -69,6 +69,29 @@ test('a format must be chosen, not defaulted', () => {
   assert.deepEqual(validate(ok({ formats: ['cours', 'soiree'] })), []);
 });
 
+test('cours cannot be an event\'s only format', () => {
+  // events_cours_not_alone, 2026-12-10. A class is part of an event, never the
+  // event itself.
+  assert.deepEqual(names(ok({ formats: ['cours'] })), ['formats']);
+  // {cours,cours} TOO, which is why the mirror uses .every() and the CHECK
+  // uses array_remove: duplicates are legal in the database -- distinctness
+  // needs a subquery a CHECK may not contain (0A000) -- and collapse to
+  // "Cours" in format.js. These checkboxes cannot produce one, so this
+  // assertion is about the two rules agreeing, not about the widget.
+  assert.deepEqual(names(ok({ formats: ['cours', 'cours'] })), ['formats']);
+  // A class WITH what it belongs to is the shape the rule asks for.
+  assert.deepEqual(validate(ok({ formats: ['cours', 'practica'] })), []);
+  assert.deepEqual(validate(ok({ formats: ['cours', 'soiree'] })), []);
+  // And the rule is about `cours`, not about single values.
+  assert.deepEqual(validate(ok({ formats: ['milonga'] })), []);
+  assert.deepEqual(validate(ok({ formats: ['practica'] })), []);
+  // The message has to name the way out rather than only refuse: the honest
+  // risk of this rule is a second box ticked falsely to get past it.
+  const [[, message]] = validate(ok({ formats: ['cours'] }));
+  assert.match(message, /practica|soirée|stage/,
+    'the refusal does not tell the organizer what to tick instead');
+});
+
 test('duration is 1..10080, and the bounds are inclusive', () => {
   // events_duration_minutes_check: > 0 AND <= 10080
   assert.deepEqual(validate(ok({ duration_minutes: 1 })), [], '1 is allowed');

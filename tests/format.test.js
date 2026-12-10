@@ -32,9 +32,22 @@ test('a class followed by dancing is two formats, in reading order', () => {
 });
 
 test('duplicates collapse', () => {
-  // The CHECK constraint cannot refuse ['cours','cours'] -- a check may not
-  // contain a subquery (0A000), which is why there is only a length bound. So
-  // the duplicate has to die somewhere, and this is where.
+  // A CHECK may not contain the subquery distinctness needs (0A000), so the
+  // database has only a length bound and the duplicate has to die somewhere.
+  // This is where.
+  //
+  // THIS COMMENT USED TO SAY "the CHECK cannot refuse ['cours','cours']", and
+  // since 2026-12-10 that is no longer true of that one pair:
+  // events_cours_not_alone checks
+  // `cardinality(array_remove(formats,'cours')) > 0`, which {cours,cours}
+  // fails. That was a deliberate side effect -- see 20261210120000 -- and it
+  // is not distinctness: {milonga,milonga} is still legal, which is why the
+  // assertion below is the one that proves this function is still needed.
+  assert.deepEqual(formatsOf({ formats: ['milonga', 'milonga'] }), ['milonga']);
+  assert.equal(formatSummary({ formats: ['milonga', 'milonga'] }), 'Milonga');
+  // Kept as well: a row written before that constraint existed still reaches
+  // this function, and a DISPLAY function refusing to render what it is handed
+  // is the wrong failure.
   assert.deepEqual(formatsOf({ formats: ['cours', 'cours'] }), ['cours']);
   assert.equal(formatSummary({ formats: ['cours', 'cours'] }), 'Cours');
 });

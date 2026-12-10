@@ -12,6 +12,7 @@
 //   events_price_member_check           >= 0
 //   events_recurrence_end_needs_series  recurrence <> 'none' OR recurrence_end IS NULL
 //   events_note_needs_cancellation      cancellation_note IS NULL OR cancelled_at IS NOT NULL
+//   events_cours_not_alone              'cours' may not be an event's only format
 //   events_validate (trigger)           recurrence_end not before the first occurrence
 //
 // The point of duplicating them is that a person is told BEFORE a round trip,
@@ -35,7 +36,25 @@ export function validate(v) {
   // rather than guessed -- an event published as a milonga because nobody
   // ticked anything is worse than a form that will not submit.
   if (!v.formats?.length) {
-    p.push(['formats', 'Choisissez au moins un type — un cours, une soirée, ou les deux.']);
+    p.push(['formats', 'Choisissez au moins un type — une milonga, une practica, un stage…']);
+  } else if (v.formats.every((f) => f === 'cours')) {
+    // `cours` ALONE IS REFUSED, 2026-12-10: a class is part of an event and
+    // never the event itself, so the form asks what it is a class within.
+    //
+    // `.every()` and not `length === 1`, to mirror the CHECK exactly. The
+    // database refuses {cours,cours} too -- duplicates are legal there because
+    // distinctness needs a subquery a CHECK may not contain (0A000) -- and
+    // these checkboxes cannot produce one today. Mirroring the constraint
+    // rather than the widget is the point of this file: the day a second
+    // writer appears, this message is already right.
+    //
+    // THE MESSAGE NAMES THE WAY OUT, because the honest risk of this rule is
+    // somebody ticking a second box that is not true just to be allowed to
+    // save. A refusal that only says no makes that outcome likelier; see
+    // 20261210120000 for the whole argument.
+    p.push(['formats', 'Un cours accompagne un événement : cochez aussi ce qui '
+      + 'a lieu autour — la practica qui le suit, la soirée qu\'il ouvre, le '
+      + 'stage dont il fait partie.']);
   }
   if (!v.city) p.push(['city', 'La ville est obligatoire.']);
   if (!v.starts_at_local) p.push(['starts_at', 'La date et l\'heure de début sont obligatoires.']);
