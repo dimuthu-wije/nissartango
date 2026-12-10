@@ -1539,6 +1539,38 @@ nothing looks wrong:
       # inline — do not skip this one:
       python3 -c "import re,sys;print(''.join(re.findall(r'<style>(.*?)</style>',open('p.html').read(),re.S)))"
 
+- **A GREP OVER COLOURED OUTPUT RETURNS NOTHING, which reads as a dead
+  script.** `prove-rls.sh` colours its verdicts, so every line really begins
+  with an ANSI escape and `grep -c '^ok '` matches zero. Measured 2026-12-10,
+  one line after the script itself printed `44 passed, 0 failed`:
+
+      ok 0   rouges 0   sautees 0        <- the grep
+      44 passed, 0 failed                <- the script, same run
+
+  A zero here is indistinguishable from "the suite never ran", from "every
+  proof was skipped", and from "the stack is down" — which is the whole family
+  this list is about, arriving through the terminal's own formatting rather
+  than through a cache or a bridge.
+
+  **The two scripts differ, which is why the habit transfers wrongly.**
+  Measured both ways on the same two logs, 2026-12-10:
+
+                          raw   stripped
+      test-schema.sh      159    159      <- does not colour
+      prove-rls.sh          0     44      <- colours
+
+  So the recount command documented further down for `test-schema.sh` is
+  honest as written, and the same command is worthless against `prove-rls.sh`.
+  Asserted in both directions on purpose: if either script changes its mind
+  about colour, this table is what says so.
+
+  Strip first, then count:
+
+      sed $'s/\033\[[0-9;]*m//g' rls.log | grep -c '^ok '
+
+  Better still, read the script's own summary line when it has one: it counted
+  before anything coloured it.
+
 The shape they share: a confident answer from a layer nobody was thinking about.
 When a result is surprising, suspect the instrument before the system.
 
