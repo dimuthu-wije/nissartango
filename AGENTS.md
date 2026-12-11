@@ -91,7 +91,7 @@ and matched nothing in the code.
 (array), `starts_at`, `duration_minutes`, `timezone`, `recurrence`
 (none/weekly/biweekly/monthly), `recurrence_end`, `location_name`,
 `location_address`, `location_postal_code`, `city`, `organizer_id`, `teachers`
-(array), `price_full`, `price_member`, `price_note`, `payment_methods` (array),
+(array), `tdjs` (array), `price_full`, `price_member`, `price_note`, `payment_methods` (array),
 `signup_url`, `image_path`, `image_file`, `body`, `cancelled_at`,
 `cancellation_note`, `created_at`, `updated_at`
 
@@ -237,6 +237,27 @@ live in `src/lib/format.js`, copied verbatim to `editor/public/format.js`, with
 step. That test exists because they diverged: `soiree` was legal in the CHECK
 and not in the enum, and since the editor wrote `formats[0]` into `type`, the
 first use of the feature failed.
+
+**`tdjs` is who plays, added 2026-12-11** (`20261211120000`), shaped exactly
+like `teachers`: `text[] not null default '{}'`, free text, no CHECK and no
+length bound. It is read in three places — under the title in an agenda row,
+under the title on a card, and as `tDJ(s) : …` under the date on the event
+page — which is what earns it a column where the dance STYLE and the LEVEL
+still do not have one. Empty is the common case, since only a milonga or a
+soirée has a tDJ, and every template renders nothing at all rather than a
+label with a dash after it.
+
+It also moved the organizer's name: it had the slot under the row title and is
+now beside the venue in `--muted`. On the event page nothing moved, because the
+organizer was never under the title there — it is in the details list under
+"Organisé par", and that `<dt>`, like every other on that page, is clipped and
+exists for a screen reader only.
+
+`payment_methods` HAS a length bound and these two do not, which is a
+deliberate difference rather than drift: that column is written from
+checkboxes over a closed list of four, while teachers and tDJs are human names
+typed by hand. If a runaway array ever justifies a bound, both should get one
+in the same migration.
 
 **`organizers`** — `db_id`, `name`, `slug`, `website`, `instagram`, `facebook`,
 `tiktok`, `created_at`, `updated_at`, `contact_email`, `contact_phone`.
@@ -1730,13 +1751,20 @@ were editing the live agenda.
 Verification:
 
 ```
-./scripts/test-schema.sh          # 159 in-database assertions, local only
+./scripts/test-schema.sh          # 160 in-database assertions, local only
 ./scripts/create-test-users.sh    # test accounts (local only, deletes/recreates)
 ./scripts/prove-rls.sh            # 44 HTTP proofs with the anon key
 ```
 
-**159 MEASURED on 2026-12-10**, when `20261210120000` added three — both
-readings again, and they agree: 159 `ok` lines out of a passing run (`ALL SCHEMA
+**160 MEASURED on 2026-12-11**, when `20261211120000` added one: 160 `ok`
+lines out of a passing run and 160 static calls. That run also applied every
+migration from scratch through `supabase db reset`, which is the cheapest
+proof a new migration's SQL is valid at all — worth doing before the commit
+rather than after, because a migration in git that has executed nowhere is a
+claim.
+
+**159 was MEASURED on 2026-12-10**, when `20261210120000` added three — both
+readings again, and they agreed: 159 `ok` lines out of a passing run (`ALL SCHEMA
 TESTS PASSED`, `ALL RLS TESTS PASSED`), and 159 static calls. This paragraph
 stood for an hour saying 159 was the count WRITTEN and not seen to pass, because
 Docker was down when the number changed; that was true when written and is the

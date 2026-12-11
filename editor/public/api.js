@@ -184,7 +184,7 @@ export const WRITABLE = [
   'organizer_id', 'title', 'starts_at', 'duration_minutes', 'timezone',
   'recurrence', 'recurrence_end',
   'location_name', 'location_address', 'location_postal_code', 'city',
-  'teachers', 'price_full', 'price_member', 'price_note',
+  'teachers', 'tdjs', 'price_full', 'price_member', 'price_note',
   'signup_url', 'image_path', 'body',
   'cancelled_at', 'cancellation_note', 'payment_methods', 'formats', 'extra_dates',
 ];

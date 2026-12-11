@@ -218,7 +218,19 @@ function eventNode(o: any) {
         ...(organizer.website ? { url: organizer.website } : {}),
       },
     } : {}),
-    ...(e.teachers.length ? { performer: e.teachers.map((n: string) => ({ '@type': 'Person', name: n })) } : {}),
+    /* TEACHERS AND tDJs BOTH LAND IN `performer`, 2026-12-11. schema.org has
+       no finer role for either -- there is no `instructor` and no `dj` on
+       Event -- and a tDJ is as much a performer at a milonga as a teacher is
+       at a stage, so one bucket is the honest answer rather than inventing a
+       property no consumer reads.
+
+       DEDUPLICATED, because somebody who teaches the class and then plays the
+       milonga is one person in two fields of the same event, and listing them
+       twice would say two performers to anything parsing this. */
+    ...(e.teachers.length || e.tdjs.length ? {
+      performer: [...new Set([...e.teachers, ...e.tdjs])]
+        .map((n: string) => ({ '@type': 'Person', name: n })),
+    } : {}),
     ...(offers ? { offers } : {}),
     ...(image ? { image: [new URL(image.src, Astro.site).href] } : {}),
   };
@@ -263,32 +275,6 @@ const jsonLd = nodes.length === 1
 
   <span class="type">{formatSummary(e)}</span>
 
-  {/* THE DATE ABOVE THE TITLE, from 2026-10-23, and at every width rather
-      than only on a phone -- one structure beats two.
-
-      It was the first row of the <dl> below, which on a portrait flyer put it
-      a full screen down: the page opened on a poster and the reader scrolled
-      past it to learn when the thing happens. Kicker, date, headline is the
-      ordinary editorial stack and it says the two facts that decide whether
-      to read on before the title has to carry them alone.
-
-      THE LABEL IS STILL SAID, clipped exactly as the <dt>s are. "Prochaine
-      date" is not furniture on a weekly series -- it is the difference
-      between the next one and the only one -- and leaving the dl must not
-      cost it. */}
-  <p class="when">
-    <span class="label">{dateLabel}</span>
-    {/* The END TIME, which until 2026-10-02 appeared nowhere on this page.
-        duration_minutes had one use in the whole site -- schema.org's
-        endDate -- so the markup told aggregators how long an event ran and
-        the page told a reader nothing. No duration still renders "à 18:00",
-        because for a multi-day workshop whose days differ in length that is
-        the honest answer rather than a missing one. */}
-    {isRun
-      ? dateRangeLabel(dates[0].start, dates[dates.length - 1].start, tz, { year: false })
-      : fmtDay(when, tz)} {spanLabel(when, e.duration_minutes, tz)}
-    {recurrenceLabel && <span class="recur">{recurrenceLabel}</span>}
-  </p>
 
   <h1>{e.title}</h1>
 
@@ -310,7 +296,98 @@ const jsonLd = nodes.length === 1
            sizes="(max-width: 45rem) 100vw, 45rem" class="flyer" />
   )}
 
+  {/* THE DATE SITS UNDER THE FLYER, from 2026-12-11, and this REVERSES the
+      2026-10-23 move whose reasoning is kept below rather than deleted --
+      because the cost it names is real and comes back with it.
+
+      What that comment said, and it was measured: the date used to be the
+      first row of the <dl>, and on a portrait flyer that put it "a full
+      screen down" -- the page opened on a poster and the reader scrolled to
+      learn when the thing happens. Kicker, date, headline was the fix.
+
+      Asked for and done anyway, by the maintainer on 2026-12-11. Two things
+      soften it rather than excuse it: `.flyer` is capped at `max-height:
+      60vh`, so the poster can no longer fill a phone screen on its own, and
+      the date is now its own line directly under the image rather than the
+      first row of a definition list. It is still further down than it was
+      yesterday. If it reads badly on a phone, this comment is where the
+      argument already is.
+
+      ONE RENDERING, not two. Keeping a short date above the title as well
+      was considered and refused: two renderings of one fact in one page is
+      the fault corrected on 2026-12-09 in the <head>, not a pattern to
+      extend. */}
+  {/*      THE LABEL IS STILL SAID, clipped exactly as the <dt>s are. "Prochaine
+      date" is not furniture on a weekly series -- it is the difference
+      between the next one and the only one -- and leaving the dl must not
+      cost it. */}
+  <p class="when">
+    <span class="label">{dateLabel}</span>
+    {/* The END TIME, which until 2026-10-02 appeared nowhere on this page.
+        duration_minutes had one use in the whole site -- schema.org's
+        endDate -- so the markup told aggregators how long an event ran and
+        the page told a reader nothing. No duration still renders "à 18:00",
+        because for a multi-day workshop whose days differ in length that is
+        the honest answer rather than a missing one. */}
+    {isRun
+      ? dateRangeLabel(dates[0].start, dates[dates.length - 1].start, tz, { year: false })
+      : fmtDay(when, tz)} {spanLabel(when, e.duration_minutes, tz)}
+    {recurrenceLabel && <span class="recur">{recurrenceLabel}</span>}
+  </p>
+
+  {/* WHO PLAYS, 2026-12-11. The label is spelled with the lowercase t the
+      word actually carries in tango, and it is the same spelling the form
+      uses, so the page cannot teach a different one than the field.
+
+      "tDJ(s)" with the plural in brackets rather than agreeing with the
+      count: the alternative is a label that changes shape between two events
+      for no information gained, and the bracketed plural is how the form
+      asks for it two screens earlier.
+
+      NOTHING AT ALL when empty, which is the common case -- only a milonga or
+      a soirée has a tDJ -- so a cours goes from its date straight to its
+      description with no empty label in between. */}
+  {/* THE LABEL IS VISIBLE HERE, unlike every <dt> in the list below. Those
+      are clipped by `.details dt, .when .label` and exist for a screen reader
+      only -- the page says "La Casita" and the markup says "Lieu". This one
+      was asked for as "tDJ(s) : nom", on screen, so it is plain text in the
+      line rather than a .label span, which would have been invisible for the
+      same reason the others are.
+
+      A normal space before the colon, matching "Paiement : …" in the list
+      below rather than introducing a narrow no-break space this file has
+      nowhere else. */}
+  {e.tdjs.length > 0 && <p class="tdjs">tDJ(s) : {e.tdjs.join(', ')}</p>}
+  {/* THE DESCRIPTION NOW COMES BEFORE THE DETAILS TOO, 2026-12-11: the
+      stack is flyer, date, tDJ(s), then the organizer's own words, and the
+      practical block follows. Its earlier move still holds and is kept
+      below, because it is the same argument one step further.
+
+      THE DESCRIPTION COMES BEFORE THE DATES, 2026-10-23. It was the other way
+      round, which asked a reader to work through a list of occurrences before
+      finding out what the event IS -- and on a weekly series inside the
+      six-month horizon that list is long. What it is, then when it happens
+      again. */}
+  <div class="prose"><Content /></div>
+
   <dl class="details">
+    {/* TARIF FIRST, above Lieu, asked for on 2026-12-11. The <dl> is read
+        as a list of answers and this is the one most often looked for; the
+        venue is directly below it and the page has already said when. */}
+    {(e.price_full != null || e.price_member != null || e.price_note || payment) && (
+      <>
+        <dt>Tarif</dt>
+        {/* priceSummary carries the note now, so this no longer appends it
+            separately -- doing both would print it twice. */}
+        <dd>
+          {price}
+          {/* Only when the organizer said. An empty array renders nothing
+              rather than implying cash. */}
+          {payment && <span class="note">Paiement : {payment}</span>}
+        </dd>
+      </>
+    )}
+
     <dt>Lieu</dt>
     <dd>
       {/* A LINK ONLY WHEN IT WOULD LAND SOMEWHERE. mapsUrl() returns null for
@@ -335,19 +412,6 @@ const jsonLd = nodes.length === 1
 
     {e.teachers.length > 0 && (<><dt>Avec</dt><dd>{e.teachers.join(', ')}</dd></>)}
 
-    {(e.price_full != null || e.price_member != null || e.price_note || payment) && (
-      <>
-        <dt>Tarif</dt>
-        {/* priceSummary carries the note now, so this no longer appends it
-            separately -- doing both would print it twice. */}
-        <dd>
-          {price}
-          {/* Only when the organizer said. An empty array renders nothing
-              rather than implying cash. */}
-          {payment && <span class="note">Paiement : {payment}</span>}
-        </dd>
-      </>
-    )}
 
     <dt>Organisé par</dt>
     <dd>
@@ -383,12 +447,6 @@ const jsonLd = nodes.length === 1
     </dd>
   </dl>
 
-  {/* THE DESCRIPTION COMES BEFORE THE DATES, 2026-10-23. It was the other way
-      round, which asked a reader to work through a list of occurrences before
-      finding out what the event IS -- and on a weekly series inside the
-      six-month horizon that list is long. What it is, then when it happens
-      again. */}
-  <div class="prose"><Content /></div>
 
   {dates.length > 0 && (
     <section class="dates">
@@ -512,7 +570,7 @@ const jsonLd = nodes.length === 1
   /* The values are set like a row title on the home page -- the same display
      face, weight and step of the scale -- because that is what they are: the
      answer to when, where and how much, which the agenda already sets this way. */
-  .details dd, .when {
+  .details dd, .when, .tdjs {
     margin: 0;
     font-family: var(--font-display); font-weight: var(--weight-medium);
     font-size: var(--t-h2); line-height: var(--lh-h2); letter-spacing: var(--tr-h2);
@@ -521,6 +579,9 @@ const jsonLd = nodes.length === 1
      the same kind of question, and setting it apart up here would make it a
      third voice between the kicker and the headline. */
   .when { margin: var(--space-4) 0 var(--space-8); }
+  /* Follows .when immediately, so it takes the same closing gap and no
+     opening one -- the two are one stack, not two blocks. */
+  .tdjs { margin: 0 0 var(--space-8); }
   /* THE ADDRESS KEEPS ITS INK. It is set at --t-h2 in the display face, so the
      site's default link colour -- accent, full underline -- would turn the
      loudest block on the page into the loudest link on the page, and it is an
@@ -650,11 +711,17 @@ const jsonLd = nodes.length === 1
    * 20px while everything around it was 16. Measured, not reasoned about.
    * Anything added after this block will beat it the same way. */
   @media (max-width: 40rem) {
-    .back, .type, .when, .details dd, .recur, .note, .social, .contact,
+    .back, .type, .when, .tdjs, .details dd, .recur, .note, .social, .contact,
     .dates h2, .dates ul, .prose, .cta {
       font-size: var(--t-meta); line-height: var(--lh-meta);
     }
-    .when, .details dd {
+    /* .tdjs belongs in BOTH lists above, and was in neither when it was
+       added: it kept --t-h2 in the display face on a phone while the date
+       directly above it dropped to --t-meta in the body face, so the tDJ read
+       louder than the date. Seen in the rendered page at 375px, not in the
+       diff -- a new line joining a shared rule has to join every copy of it,
+       and this file keeps two. */
+    .when, .tdjs, .details dd {
       font-family: var(--font-body); font-weight: var(--weight);
       letter-spacing: normal;
     }

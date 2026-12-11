@@ -216,6 +216,21 @@ update public.events set status = 'approved', needs_review = false where title =
 select check_eq('clearing the flag by hand works',
   (select needs_review::text from public.events where title = 'Milonga de minuit'), 'false');
 
+-- 20261211120000 added `tdjs`, and a content column that is not in
+-- events_flag_review()'s comparison is a column whose edits never reach the
+-- moderation queue. That is not hypothetical: `payment_methods` was added on
+-- 2026-09-30 and left out of that list, so changing how an event may be paid
+-- for did not flag it, and nobody noticed until the following day. The
+-- comparison is BY NAME in plpgsql -- there is no "every content column" to
+-- write -- so each new one needs an assertion of its own, and this is tdjs's.
+update public.events set tdjs = array['Paola Ruiz'] where title = 'Milonga de minuit';
+select check_eq('changing the tDJs of a live event flags it for review',
+  (select needs_review::text from public.events where title = 'Milonga de minuit'), 'true');
+
+-- Put the row back as it was, so everything below reads the state it was
+-- written against rather than the state this assertion left behind.
+update public.events set needs_review = false where title = 'Milonga de minuit';
+
 update public.events set body = 'Encore.' where title = 'Milonga de minuit';
 update public.events set status = 'rejected' where title = 'Milonga de minuit';
 select check_eq('a moderation decision clears the flag',

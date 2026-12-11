@@ -127,6 +127,7 @@ const events = defineCollection({
     city: z.string().default('Nice'),
     organizer_id: uuid,
     teachers: z.array(z.string()).default([]),
+    tdjs: z.array(z.string()).default([]),
     price_full: z.union([z.number(), z.string()]).nullable().optional(),
     price_member: z.union([z.number(), z.string()]).nullable().optional(),
     price_note: nullableString,

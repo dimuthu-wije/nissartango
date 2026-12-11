@@ -347,6 +347,9 @@ function readForm() {
     // `teachers` is NOT NULL with a '{}' default, so an empty field must send
     // [] and never null.
     teachers: val('teachers').split(/\s*[,&/]\s*/).map((s) => s.trim()).filter(Boolean),
+    // Same shape, same splitters, same reason: NOT NULL with a '{}'
+    // default, so an empty field must send [] rather than null.
+    tdjs: val('tdjs').split(/\s*[,&/]\s*/).map((s) => s.trim()).filter(Boolean),
     price_full: num('price_full'),
     price_member: num('price_member'),
     price_note: val('price_note') || null,
@@ -477,6 +480,18 @@ function buildForm(organizers, existing, isEdit = Boolean(existing)) {
   form.appendChild(field('teachers', 'Professeurs',
     input('text', { value: (existing?.teachers ?? []).join(', ') }),
     { hint: 'Ana, Luis — ou « Ana & Luis », ou « Ana / Luis ».' }));
+  // tDJ(s), beside the teachers because both answer "who", 2026-12-11. The
+  // LABEL keeps its lowercase t: tDJ is how the word is written in tango and
+  // the agenda prints it that way, so the form must not teach a different
+  // spelling than the page shows.
+  //
+  // Optional, and empty is an answer: most events have no tDJ -- only a
+  // milonga or a soirée does -- so the templates render nothing at all rather
+  // than a label with a dash after it.
+  form.appendChild(field('tdjs', 'tDJ(s)',
+    input('text', { value: (existing?.tdjs ?? []).join(', ') }),
+    { hint: 'Un ou plusieurs — « Paola », « Paola, Marco ». Laissez vide si '
+          + 'vous ne le savez pas encore : rien ne sera affiché.' }));
 
   section('Quand');
   form.appendChild(field('starts_at', 'Début',

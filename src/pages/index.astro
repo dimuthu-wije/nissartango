@@ -133,7 +133,20 @@ const title = 'Nissartango — Agenda du tango à Nice';
                 <div class="what">
                   <span class="type">{formatSummary(e)}</span>
                   <h3><a href={`/evenements/${e.slug}/`}>{e.title}</a></h3>
-                  {organizer && <p class="meta">{organizer.name}</p>}
+                  {/* THE SLOT UNDER THE TITLE SAYS WHO PLAYS, from 2026-12-11.
+                      It carried the organizer's name until then; the organizer
+                      moved down beside the venue, muted, because a reader
+                      choosing a night out wants the tDJ and already has the
+                      venue to recognise.
+
+                      NOTHING when there is no tDJ, deliberately, and that is
+                      the common case -- only a milonga or a soirée has one, so
+                      a cours row now has the title and then straight to the
+                      venue. A fallback to the organizer was considered and
+                      declined: one slot saying two different things depending
+                      on the event is worse than a slot that is sometimes
+                      empty. */}
+                  {e.tdjs.length > 0 && <p class="meta">{e.tdjs.join(', ')}</p>}
                   {/* A STAMP, not a coloured sentence. The accent is already
                       spent on the eyebrow directly above, and a second warm
                       colour here would muddy against it -- so this is marked
@@ -169,6 +182,12 @@ const title = 'Nissartango — Agenda du tango à Nice';
                       street it is on -- and the address is only worth the room
                       when there is no name to recognise. */}
                   <div class="where">
+                    {/* The organizer, demoted here on 2026-12-11 from the line
+                        under the title. Muted and above the venue: it answers
+                        "whose night is this" rather than "where do I go", and
+                        it is the venue a local recognises. .where is already a
+                        flex column, so this simply stacks. */}
+                    {organizer && <p class="by">{organizer.name}</p>}
                     {/* THE WRAPPER TAKES THE LAYOUT, not .where, because it is
                         now sometimes an <a> and sometimes a <span> and the
                         .venue spans must stay its direct children either way.
@@ -213,6 +232,19 @@ const title = 'Nissartango — Agenda du tango à Nice';
               <div class="card-text">
               <span class="type">{formatSummary(e)}</span>
               <h3><a href={`/evenements/${e.slug}/`}>{e.title}</a></h3>
+              {/* The same line as the rows above, for consistency rather than
+                  as a replacement: a card has never named the organizer, so
+                  nothing is displaced here.
+
+                  `.card-who` IS AN EXISTING CLASS, not a new one, and reusing
+                  it is the point. c9bb04e took the "who" line OUT of the card
+                  markup -- "Cards carry only where and when" -- and left its
+                  two CSS rules behind, here and in the phone breakpoint. So
+                  the styling for this line has been shipping unused ever
+                  since; this re-adds a who line, by request, and the dead
+                  rules stop being dead. A `.card-tdjs` of my own would have
+                  left them dead and added a near-duplicate beside them. */}
+              {e.tdjs.length > 0 && <p class="card-who">{e.tdjs.join(', ')}</p>}
               {/* The card says name + city, never the street: it is a
                   thumbnail, not an itinerary. The LINK still carries the full
                   address, because mapsQuery() builds from the row and not from
@@ -574,6 +606,13 @@ const title = 'Nissartango — Agenda du tango à Nice';
      on a phone they went to zero on 2026-10-23 while desktop kept 4/12/4.
      Same section, two spacings, for no reason other than which rule was
      edited. */
+  /* The organizer, under the venue's own heading type but muted, 2026-12-11.
+     It inherits .where's size and display face on purpose -- it is the same
+     kind of line, one notch back -- and --muted is the token for exactly this
+     (5.68:1 on paper, 6.72:1 in dark). A literal grey here would be refused
+     by tests/design-tokens.test.js, which is the right refusal: there is one
+     place a colour may be written down. */
+  .by { margin: 0; color: var(--muted); }
   .card-where { margin: 0; font-size: var(--t-body); line-height: var(--lh-h2); }
   .card-when, .card-who {
     margin: 0; font-size: var(--t-body); line-height: var(--lh-h2);

@@ -157,7 +157,11 @@ const day = (days) => {
 const NOW = new Date().toISOString();
 const TEMPLATE = {
   id: null, slug: null, title: null, starts_at: null,
-  legacy_slugs: [], formats: [], extra_dates: [], teachers: [], payment_methods: [],
+  // `tdjs` is '[]' here on purpose and filled on only four events below:
+  // the empty case is the common one -- a cours or a stage has no tDJ --
+  // and a fixture where every row carries one would design the agenda
+  // against a state production will rarely be in.
+  legacy_slugs: [], formats: [], extra_dates: [], teachers: [], tdjs: [], payment_methods: [],
   duration_minutes: 180, timezone: TZ, recurrence: 'none', recurrence_end: null,
   location_name: null, location_address: null, location_postal_code: null, city: 'Nice',
   organizer_id: null, price_full: null, price_member: null, price_note: null,
@@ -228,6 +232,7 @@ const EVENTS = [
   ev({ slug: `${day(11)}-spectacle-tango-y-nada-mas`,
        title: 'Tango y nada más — spectacle puis milonga', starts_at: at(11, 20),
        formats: ['spectacle', 'milonga'], city: 'Nice',
+       tdjs: ['Marco Lenzi'],
        location_name: 'Théâtre Francis Gag', location_address: '4 rue Saint-Joseph',
        price_full: 28, price_member: 22, duration_minutes: 300,
        payment_methods: ['cb'], signup_url: 'https://example.org/spectacle',
@@ -243,6 +248,7 @@ const EVENTS = [
        organizer_id: org[1] }),
   ev({ slug: `${day(13)}-nuit-de-la-milonga`, title: 'La Nuit de la Milonga',
        starts_at: at(13, 22), formats: ['milonga', 'soiree'], city: 'Nice',
+       tdjs: ['Paola Ruiz', 'Marco Lenzi'],
        location_name: 'Hôtel Westminster', price_full: 20, duration_minutes: 300,
        organizer_id: org[2] }),       // crosses midnight: "(le lendemain)"
   // Was 'Stage de danse corse', retitled 2026-12-08 for the same reason. This
@@ -263,6 +269,7 @@ const EVENTS = [
        signup_url: 'https://example.org/festival', organizer_id: org[1] }),
   ev({ slug: `${day(40)}-milonga-des-lumieres`, title: 'Milonga des Lumières',
        starts_at: at(40, 20, 30), formats: ['milonga'], city: 'Menton',
+       tdjs: ['DJ Nico'],
        location_name: 'Palais de l’Europe', price_full: 15, organizer_id: org[2] }),
 
   // --- regulars, the "furniture" half ---
@@ -291,6 +298,11 @@ const EVENTS = [
   ev({ slug: `${day(4)}-milonga-casita`,
        title: 'MILONGA précédée d’une Pràctica "Jeudi c’est permis !" à la Casita',
        starts_at: at(4, 20), formats: ['milonga', 'practica'], city: 'Nice',
+       // INSIDE the seven-day window, deliberately: the other four tDJs are
+       // all further out, so without this one the fixture exercised the card
+       // rendering and never the row rendering -- which is the one the change
+       // was asked for.
+       tdjs: ['Paola Ruiz'],
        recurrence: 'weekly', recurrence_end: day(240),
        location_name: 'La Casita del Tango', price_full: 10,
        payment_methods: ['especes'], organizer_id: org[2] }),   // one, no comma
@@ -299,6 +311,7 @@ const EVENTS = [
        recurrence_end: day(200), location_name: 'Promenade du Paillon', price_full: 0 }),
   ev({ slug: `${day(11)}-milonga-du-premier-samedi`, title: 'Milonga du premier samedi',
        starts_at: at(11, 20, 30), formats: ['milonga'], city: 'Cannes', recurrence: 'monthly',
+       tdjs: ['Paola Ruiz'],
        recurrence_end: day(240), location_name: 'Villa Domergue', price_full: 14,
        organizer_id: org[1] }),
 
