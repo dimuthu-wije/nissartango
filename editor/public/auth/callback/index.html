@@ -12,6 +12,26 @@
   anybody doing anything, so it is switched off rather than reasoned about.
 -->
 <meta name="referrer" content="no-referrer">
+<!--
+  THE THREE SHEETS, IN THIS ORDER, and this page had only the last of them
+  until 2026-12-11. It was created with the PKCE flow (12277c5); when the
+  design system landed (587f388, "one set of values, both deployments") the
+  other five pages gained /fonts.css and /tokens.css and this one was missed.
+
+  WHAT THAT LOOKED LIKE, which is why it survived: without tokens.css every
+  `var(--...)` in style.css is invalid, so the WHOLE declaration carrying it
+  is dropped -- not just the colour. The body's `font:` shorthand names
+  var(--font-body), so it went too, and the page fell back to the browser's
+  default serif with unstyled headings and a button that read as plain text.
+  Nothing errored, nothing logged, and the page is only ever reached by
+  clicking a link that has expired. It had been like that since the design
+  system shipped.
+
+  Order matters: fonts.css declares the faces, tokens.css the values,
+  style.css uses both.
+-->
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>

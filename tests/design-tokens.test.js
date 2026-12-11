@@ -62,6 +62,36 @@ test('the editor\'s copy of the tokens is byte-identical to the original', () =>
   );
 });
 
+test('every editor page actually LOADS the tokens, not just uses them', () => {
+  // The tests below prove every var() the editor writes is defined somewhere.
+  // They cannot prove a given PAGE ever fetches the file that defines it, and
+  // one page did not: editor/public/auth/callback/index.html linked only
+  // /style.css from the day it was created (12277c5) and was missed when the
+  // design system added /fonts.css and /tokens.css to the other five
+  // (587f388). It stayed that way until 2026-12-11.
+  //
+  // WHAT A MISSING tokens.css LOOKS LIKE, and why nobody saw it: an undefined
+  // var() does not fall back, it makes the WHOLE declaration invalid. The
+  // body's `font:` shorthand names var(--font-body), so the page lost its
+  // typeface entirely and rendered in the browser's default serif, with
+  // unstyled headings and a button that read as plain text. No error, no
+  // console warning -- and this particular page is only ever reached by
+  // clicking a sign-in link that has already expired.
+  //
+  // ORDER IS ASSERTED TOO: fonts.css declares the faces, tokens.css the
+  // values, style.css consumes both.
+  const WANTED = ['/fonts.css', '/tokens.css', '/style.css'];
+  const pages = walk('editor/public', ['.html']);
+  assert.ok(pages.length >= 6, `only ${pages.length} editor pages found -- this test is looking in the wrong place`);
+  for (const page of pages) {
+    const links = [...read(page).matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map((m) => m[1]);
+    assert.deepEqual(links, WANTED,
+      `${page} loads ${JSON.stringify(links)} -- every editor page must load all `
+      + 'three, in this order, or its var() references silently invalidate the '
+      + 'declarations that carry them');
+  }
+});
+
 test('a literal colour may only appear as a token definition', () => {
   // The rule is deliberately about the LINE, not the file: a hex is allowed
   // where it defines a custom property and nowhere else. That permits the
