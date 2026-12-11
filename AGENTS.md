@@ -1007,8 +1007,18 @@ fake events had never left the laptop.
      They are the only route back to the folder, storage has no cascade, and
      both become unrecoverable at the moment the rows go.
 
-     **STILL NOT CLEANED UP**, and not for want of trying: `supabase storage
-     rm` is a silent no-op in CLI 2.116.0 — see the instruments list.
+     ~~**STILL NOT CLEANED UP**~~ — **CLEANED UP THE SAME DAY**, from the
+     dashboard, because `supabase storage rm` is a silent no-op in CLI 2.116.0
+     (see the instruments list). The bucket now holds ONE object: Ka & Jeff's
+     live flyer, 80480 B, read both ways and agreeing. The table above is the
+     inventory of the moment it was measured, not of the bucket today.
+
+     **The dashboard was the right tool and the CLI was not**, which is worth
+     one line because this file otherwise says schema never goes through the
+     dashboard. That rule is about MIGRATIONS — versioned, replayable,
+     reviewable. Deleting three stray objects from a bucket is none of those
+     things: there is nothing to version, and the only alternative on offer
+     was a production `service_role` key in a chat transcript.
 
    None of the three is written down anywhere else. They were found by reading
    production while answering "add real events", which is the honest order:
@@ -1754,7 +1764,14 @@ nothing looks wrong:
 
   Not diagnosed further, deliberately — the CLI offers v3.6.0 and this one
   applies migrations to production, so upgrading it is not a side effect to
-  take while cleaning up a bucket. The three orphans are still there.
+  take while cleaning up a bucket. The three orphans went from the dashboard
+  instead, the same day, and the bucket was then read both ways to confirm it.
+
+  **So the live lesson is narrow: do not trust this command's report, and do
+  not reach for it to delete.** `cp` and `ls` are fine. If a later version
+  fixes `rm`, measure it against a throwaway object before believing it —
+  the failure mode here is a success message, so a working `rm` and a broken
+  one are indistinguishable without a second reading.
 
 The shape they share: a confident answer from a layer nobody was thinking about.
 When a result is surprising, suspect the instrument before the system.
