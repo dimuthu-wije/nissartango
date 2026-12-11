@@ -937,7 +937,9 @@ fake events had never left the laptop.
    **Re-measured 2026-12-10, and the agenda is now ONE event**, not two: a
    single `approved` row, `MILONGA LA LOCA`, owned by Ka & Jeff. Nothing
    pending, nothing rejected — read from `public.events` and not from
-   `events_public`, so that covers all three statuses. `organizers` holds four.
+   `events_public`, so that covers all three statuses. `organizers` held four,
+   and **holds THREE since 2026-12-11** — the Bicilonga row was deleted; see
+   the third blocker below.
 
    **THREE THINGS BLOCK OR BITE THE MOMENT SOMEBODY STARTS ENTERING EVENTS**,
    all measured 2026-12-10 and none of them visible from the site:
@@ -956,25 +958,62 @@ fake events had never left the laptop.
      proof worked and the test data stayed. The first Nissartango event
      published will link a reader to another organizer's Instagram.
 
-   - **Chantal and Bicilonga have no members at all**, so neither appears in
-     the event form's organizer menu — not even for the admin. See item 7,
-     whose claim about this biting nobody is corrected there.
+   - **Chantal has no members at all**, so she does not appear in the event
+     form's organizer menu — not even for the admin. See item 7, whose claim
+     about this biting nobody is corrected there.
 
          Ka & Jeff   1 member      Chantal     0 members
-         Nissartango 1 member      Bicilonga   0 members
+         Nissartango 1 member
 
-   - **The Bicilonga organizer row outlived its events.** The row is still
-     there with zero events and zero members. WHEN its events went is not
-     recorded and cannot be recovered — a deleted row leaves no trace, so the
-     only honest statement is that they were gone by the time production was
-     read on 2026-12-10. `organizers` carries no delete grant to
-     `authenticated` by design, so the row goes by SQL. Its flyer is
-     presumably still an orphan in the private `event-images` bucket —
-     storage has no cascade.
+     This read "Chantal AND BICILONGA" until 2026-12-11, when Bicilonga was
+     deleted. It is now one organizer of three that the form cannot reach
+     rather than two of four: the defect is unchanged and the sample smaller.
+
+   - ~~**The Bicilonga organizer row outlived its events.**~~ **DELETED
+     2026-12-11**, with zero events and zero members. `organizers` carries no
+     delete grant to `authenticated` by design, so the row went by SQL. WHEN
+     its events went is still not recorded and cannot be recovered — a deleted
+     row leaves no trace — so the only honest statement remains that they were
+     gone by the time production was read on 2026-12-10.
+
+     **THE ORDER IS FORCED BY THE FOREIGN KEYS, not by prudence:**
+
+         organizer_members.organizer_id   on delete cascade    -> goes by itself
+         events.organizer_id              on delete RESTRICT   -> events FIRST
+         event_exceptions.event_id        on delete cascade    -> goes by itself
+
+     So the organizer before its events raises 23503 naming
+     `events_organizer_id_fkey`. A clean failure, and the reason the sequence
+     has only two statements worth writing: delete the events, delete the
+     organizer, then RE-READ. Not three, and never a `begin`/`rollback` around
+     them — see the instruments list.
+
+     **ITS FLYER IS NO LONGER A SUPPOSITION, AND THERE ARE THREE.** This
+     paragraph said the orphan was "presumably still" in the bucket. Measured
+     2026-12-11: `event-images` holds FOUR objects, of which exactly ONE
+     belongs to an event that exists.
+
+         40456aef…/a3de23da…  bicilonga        54636 B   orphan
+         9174c38e…/41ce3e3b…  ka-et-jeff       80480 B   LIVE
+         9ce3802d…/d227b7f0…  nissartango      39214 B   orphan
+         b2e19ec1…/288d684f…  (no such row)    39214 B   orphan
+
+     Two readings that agree — `storage.objects` over SQL and
+     `supabase storage ls` — so the inventory is settled rather than claimed.
+     The last prefix matches no organizer row at all, so a deleted organizer
+     has already walked off with the only key to its folder once before.
+
+     **Capture `image_path` AND the organizer id before deleting anything.**
+     They are the only route back to the folder, storage has no cascade, and
+     both become unrecoverable at the moment the rows go.
+
+     **STILL NOT CLEANED UP**, and not for want of trying: `supabase storage
+     rm` is a silent no-op in CLI 2.116.0 — see the instruments list.
 
    None of the three is written down anywhere else. They were found by reading
    production while answering "add real events", which is the honest order:
-   the bottleneck is not the form, it is the four rows behind it.
+   the bottleneck is not the form, it is the rows behind it — four when they
+   were found, three since Bicilonga went.
 
    This entry used to say "~~DONE 2026-10-01, 11 events by 3 organizers~~" and
    listed two fixes owed on **Bicilonga** and **Milonga de Cécile**. Neither
@@ -1084,7 +1123,9 @@ fake events had never left the laptop.
    case that did not exist yet.
 
    **THAT PREMISE EXPIRED, measured 2026-12-10: two of the four organizers
-   have no members at all** — Chantal and Bicilonga, both at zero. So the case
+   have no members at all** — Chantal and Bicilonga, both at zero. **Bicilonga
+   was deleted on 2026-12-11, so it is one of three now**, which lowers the
+   count and settles nothing: the case
    that "does not exist yet" exists now, and the admin cannot pick Chantal in
    the event form's organizer menu however much RLS would let him write her
    row. The cheap fix is a membership row, not the split; the split is still
@@ -1680,6 +1721,40 @@ nothing looks wrong:
 
   Better still, read the script's own summary line when it has one: it counted
   before anything coloured it.
+
+- **`RETURNING` INSIDE A ROLLED-BACK TRANSACTION REPORTS THE WORK IT DID AND
+  LEAVES NOTHING.** Measured 2026-12-11, deleting the Bicilonga organizer: the
+  statement printed
+
+      supprimes | noms
+              1 | {Bicilonga}
+
+  and the row was still there afterwards. `returning` describes what the
+  statement did INSIDE the transaction; it cannot know how that transaction
+  ends, and a `rollback` emits no second message. So a rehearsal block and a
+  real deletion print the identical success — the same shape as the dry run in
+  gotcha 9, arriving this time through a `begin` that was suggested as a
+  SAFETY measure.
+
+  **The proof of a write is a re-read in a separate statement**, outside the
+  transaction that did the work. A `returning` count is a description, not
+  evidence.
+
+- **`supabase storage rm` DELETES NOTHING AND REPORTS NO ERROR** in CLI
+  2.116.0. Measured 2026-12-11 against production, three times — one file, three
+  files at once, and `-r` over the folder — each returning
+
+      {"deleted":[],"buckets_deleted":[],"message":""}
+
+  with all four objects still listed by `supabase storage ls` afterwards. An
+  empty `deleted` array and an empty `message` read as "nothing needed doing".
+  `supabase storage cp` and `ls` work correctly on the same paths in the same
+  version, which is what makes the failure plausible rather than suspicious:
+  the path form is proven good by the neighbouring command.
+
+  Not diagnosed further, deliberately — the CLI offers v3.6.0 and this one
+  applies migrations to production, so upgrading it is not a side effect to
+  take while cleaning up a bucket. The three orphans are still there.
 
 The shape they share: a confident answer from a layer nobody was thinking about.
 When a result is surprising, suspect the instrument before the system.
