@@ -259,6 +259,28 @@ checkboxes over a closed list of four, while teachers and tDJs are human names
 typed by hand. If a runaway array ever justifies a bound, both should get one
 in the same migration.
 
+**APPLIED TO BOTH PROJECTS ON 2026-12-11**, migration first and editor second
+— the opposite of `20261210120000` the day before, because this one ADDS and
+that one removed a possibility. Verified per project rather than on the push's
+own word, and the four readings are not interchangeable:
+
+    migration list        it is in the history, read from the table
+    the TABLE has tdjs    information_schema
+    the VIEW has tdjs     the half that matters -- fetch-content reads
+                          events_public with `select=*`, so a column added to
+                          the table and forgotten in the view builds a site
+                          with no error that never shows the field
+    has_column_privilege  insert and update, for `authenticated`
+    a rolled-back edit    needs_review goes true, which is the only one that
+                          proves the column reached the trigger's comparison
+
+**The site deployed BEFORE the column existed, deliberately and safely.** The
+real snapshot had no `tdjs` key and `content.config.ts` defaults it to `[]`, so
+the templates rendered nothing for it — proven by building both ways before the
+push rather than assumed. That is why the order of the site deploy and the
+migration did not matter here, while the order of the EDITOR and the migration
+did.
+
 **`organizers`** — `db_id`, `name`, `slug`, `website`, `instagram`, `facebook`,
 `tiktok`, `created_at`, `updated_at`, `contact_email`, `contact_phone`.
 
@@ -608,6 +630,17 @@ leave it out of git: nothing in one should need a secret to be useful.
    a public view's TEXT": appending a column or recreating a view moves it, a
    constraint does not. Reading a non-move here as a failed push sends you
    looking for a migration that applied perfectly.
+
+   **Both halves are now measured on this project, a day apart.**
+   `20261211120000` added `tdjs` to `events_public` the next morning:
+
+       checksum before  3852215eb0e9a755045f145c6eadffd1   events=1
+       checksum after   dff55e51a57e058cdc1a8c4cf04c4111   events=1
+       the poller fired 105 seconds later, well inside its ten minutes
+
+   Digest moved, count unchanged, nothing in the content touched — the
+   signature exactly as described, and predicted before the push rather than
+   explained after it.
 10. **`public/_redirects` is generated and gitignored.** It comes from
    `events.legacy_slugs` via `scripts/fetch-content.mjs` on every build. Do not
    edit it and do not commit it: the copy on disk is output. It was hand-written
