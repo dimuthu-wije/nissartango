@@ -868,8 +868,31 @@ const title = 'Nissartango — Agenda du tango à Nice';
        the row set at --lh-meta the leading already separates the lines, and
        what the gap separated was a column layout that no longer exists here.
        h3 keeps its own 4px margins, so the title still breathes. */
-    .events li { grid-template-columns: 1fr; gap: 0; }
-    .where { grid-column: auto; }
+    /* TWO COLUMNS ON A PHONE TOO, from 2026-12-11, asked for -- and this
+       reverses the stacking the comment directly above explains. That
+       comment is kept because its measurement was real and is NOT what is
+       being contradicted: it says "two columns need room for a 20rem date
+       beside a title, and a 448px shell cannot give it: at 30rem the title
+       column came out at 152px". True of a 20rem column. The type steps down
+       to --t-meta at this very breakpoint, so the date no longer needs
+       anything like 20rem -- 8rem holds "dimanche 13 décembre" over two
+       lines -- and the title column comes out at 203px on a 375px screen
+       rather than 152.
+
+       8rem AND NOT 7.5: at 120px the date column's own content measured
+       125px, so it bled 5px into the gap. The page did not scroll and
+       nothing was clipped, which is exactly why it would have survived
+       unnoticed; 128px is the first step on the scale that holds it.
+
+       The row gap stays 0, for the reason the old comment gives: .what and
+       .where are stacked rows inside column 2 and their own leading already
+       separates them. Only a COLUMN gap is added. */
+    .events li { grid-template-columns: 8rem 1fr; gap: 0 var(--space-12); }
+    /* Under the title, not under the date: the same shape as the 62rem band,
+       and `display: block` for the same reason given there -- an address is a
+       sentence and must wrap at word boundaries rather than shrink as flex
+       items. */
+    .where { grid-column: 2; display: block; }
 
     /* THE EVENT PAGE'S SIZES, NOT JUST ITS FACES -- 2026-10-23, and it
        replaces the "one size across the stacked row" answer from earlier the
@@ -885,8 +908,25 @@ const title = 'Nissartango — Agenda du tango à Nice';
 
        A 31px title in a list of eight rows is a lot of title. That is the
        shape asked for, and it is also what makes the row scannable: the one
-       thing a reader is looking for is the only thing set large. */
-    h3 { font-size: var(--t-h1); line-height: var(--lh-h1); }
+       thing a reader is looking for is the only thing set large.
+
+       --t-h1 -> --t-h2 ON 2026-12-11, and the sentence above is why it had to
+       move rather than why it should not. "A lot of title" was right in a row
+       that ran the full width; the row is two columns here now, so the title
+       has 211px instead of 343 and 31px broke a three-word title across three
+       lines. Measured over the first six rows of the fixture at 375px:
+
+           31px   1381px tall, titles of up to 6 lines
+           27px   1249px,                     5
+           24px   1094px,                     4
+           20px    999px,                     4
+
+       24 is the step that keeps the argument and pays for the column: still
+       half again the 16px everything else is set at, so the title is still
+       the only large thing, and a fifth of the height back. 20 buys almost
+       nothing more and leaves the title only a quarter above the rest, which
+       is where "the only thing set large" stops being true. */
+    h3 { font-size: var(--t-h2); line-height: var(--lh-h2); }
     /* --lh-h2 (1.25), matching the cards -- the two listings stack in ONE
        column on a phone, directly above one another, so 24px line boxes in a
        row against 20px in a card was visible as a mistake rather than as a

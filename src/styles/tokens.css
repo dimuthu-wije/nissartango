@@ -64,6 +64,20 @@
   --linen:        #EFEBE4;   /* quiet bands and notices; non-text 1.19:1     */
   --ink:          #171614;   /* all primary text            18.08:1 on paper */
   --muted:        #6B6660;   /* meta and secondary text      5.68:1 on paper */
+  /* A SOFTER GREY, 2026-12-11, for a LABEL beside the value it names -- the
+     "tDJ(s) :" on an event page. --muted was asked to go lighter and this is
+     how far it may go honestly.
+
+     3.65:1 CLEARS AA FOR LARGE TEXT AND NOT FOR NORMAL TEXT, which is why it
+     has a width rule attached wherever it is used: the tDJ line is 28px on a
+     wide screen -- large text by 1.4.3's definition, where the bar is 3:1 --
+     and 16px on a phone, where the bar is 4.5:1 and this value fails it. The
+     one place that uses it falls back to --muted below 40rem.
+
+     Do not reach for it for a value, only for a label whose value is beside
+     it in full ink. A colour this light carrying information on its own is
+     the thing the ratio is protecting against. */
+  --muted-soft:   #8A8580;   /* a LABEL beside its value     3.65:1 on paper */
   /* The row rule went darker and thicker on 2026-10-12. #DED8CF at 1px was a
      whisper -- 1.36:1 on paper, which is about as close to invisible as a
      line gets while still technically being drawn. #A79F93 is 2.6:1, read as
@@ -292,6 +306,7 @@
     --linen:       #201E1B;
     --ink:         #FBFAF8;   /* 17.34:1 on paper */
     --muted:       #A39D94;   /*  6.72:1 on paper */
+    --muted-soft:  #7A746C;   /*  3.91:1 on paper -- large text only, as above */
     --rule:        #332F2A;
     --rule-strong: #4E4842;
 

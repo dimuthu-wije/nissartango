@@ -273,8 +273,31 @@ const jsonLd = nodes.length === 1
     {past || cancelled ? '← Archives' : '← Agenda'}
   </a>
 
-  <span class="type">{formatSummary(e)}</span>
 
+
+  {image && (
+    <Image src={image} alt={e.title} widths={[400, 800, 1200]}
+           sizes="(max-width: 45rem) 100vw, 45rem" class="flyer" />
+  )}
+
+  {/* THE POSTER OPENS THE PAGE, from 2026-12-11. Asked for, and it completes
+      a direction the last three changes were already going in: the date went
+      under the flyer this morning, and leaving the headline above it meant
+      the image split the kicker from the date it belongs with.
+
+      THE EYEBROW CAME DOWN WITH THE TITLE, although only the title was
+      asked for. "Kicker, date, headline is the ordinary editorial stack" is
+      this file's own phrase, from the comment two screens down; a kicker
+      stranded above the image would label the picture rather than the event,
+      and the headline would arrive with nothing in front of it. One block to
+      move back up if that reads wrong.
+
+      WHAT IT COSTS, and it is the same bill as the date's: a reader on a
+      phone now meets the poster before the name of the thing. `.flyer` is
+      capped at 60vh so the image cannot fill the screen alone, and the title
+      follows immediately -- but it is below the fold on a tall portrait
+      flyer, measured and recorded when the date moved. */}
+  <span class="type">{formatSummary(e)}</span>
 
   <h1>{e.title}</h1>
 
@@ -291,10 +314,6 @@ const jsonLd = nodes.length === 1
     </p>
   )}
 
-  {image && (
-    <Image src={image} alt={e.title} widths={[400, 800, 1200]}
-           sizes="(max-width: 45rem) 100vw, 45rem" class="flyer" />
-  )}
 
   {/* THE DATE SITS UNDER THE FLYER, from 2026-12-11, and this REVERSES the
       2026-10-23 move whose reasoning is kept below rather than deleted --
@@ -335,7 +354,22 @@ const jsonLd = nodes.length === 1
     {recurrenceLabel && <span class="recur">{recurrenceLabel}</span>}
   </p>
 
-  {/* WHO PLAYS, 2026-12-11. The label is spelled with the lowercase t the
+  {/* THE DESCRIPTION NOW COMES BEFORE THE DETAILS TOO, 2026-12-11: the
+      stack is flyer, date, tDJ(s), then the organizer's own words, and the
+      practical block follows. Its earlier move still holds and is kept
+      below, because it is the same argument one step further.
+
+      THE DESCRIPTION COMES BEFORE THE DATES, 2026-10-23. It was the other way
+      round, which asked a reader to work through a list of occurrences before
+      finding out what the event IS -- and on a weekly series inside the
+      six-month horizon that list is long. What it is, then when it happens
+      again. */}
+  <div class="prose"><Content /></div>
+  {/* WHO PLAYS, UNDER THE DESCRIPTION from 2026-12-11 (it sat above it for
+      a few hours). The organizer's own words come first; who is playing is
+      the last thing before the practical block.
+
+      WHO PLAYS, 2026-12-11. The label is spelled with the lowercase t the
       word actually carries in tango, and it is the same spelling the form
       uses, so the page cannot teach a different one than the field.
 
@@ -357,18 +391,9 @@ const jsonLd = nodes.length === 1
       A normal space before the colon, matching "Paiement : …" in the list
       below rather than introducing a narrow no-break space this file has
       nowhere else. */}
-  {e.tdjs.length > 0 && <p class="tdjs">tDJ(s) : {e.tdjs.join(', ')}</p>}
-  {/* THE DESCRIPTION NOW COMES BEFORE THE DETAILS TOO, 2026-12-11: the
-      stack is flyer, date, tDJ(s), then the organizer's own words, and the
-      practical block follows. Its earlier move still holds and is kept
-      below, because it is the same argument one step further.
-
-      THE DESCRIPTION COMES BEFORE THE DATES, 2026-10-23. It was the other way
-      round, which asked a reader to work through a list of occurrences before
-      finding out what the event IS -- and on a weekly series inside the
-      six-month horizon that list is long. What it is, then when it happens
-      again. */}
-  <div class="prose"><Content /></div>
+  {e.tdjs.length > 0 && (
+    <p class="tdjs"><span class="tdjs-label">tDJ(s) :</span> {e.tdjs.join(', ')}</p>
+  )}
 
   <dl class="details">
     {/* TARIF FIRST, above Lieu, asked for on 2026-12-11. The <dl> is read
@@ -600,9 +625,18 @@ const jsonLd = nodes.length === 1
      the same kind of question, and setting it apart up here would make it a
      third voice between the kicker and the headline. */
   .when { margin: var(--space-4) 0 var(--space-8); }
-  /* Follows .when immediately, so it takes the same closing gap and no
-     opening one -- the two are one stack, not two blocks. */
-  .tdjs { margin: 0 0 var(--space-8); }
+  /* 8px -> 48px below, 2026-12-11, because this line MOVED. It used to
+     follow the date immediately and the two were one stack, so it closed on
+     the same small gap; it now sits between the description and the details
+     list, where 8px left it almost touching "Tarif" while the list's own
+     items are 32 apart.
+
+     NO TOP MARGIN STILL, and that is deliberate in both positions: with a
+     description above it, the prose's own 48px bottom margin is the gap, and
+     adding one here would collapse to the larger anyway on an event with no
+     description, where it follows the date's 8px by design -- a date and a
+     tDJ are two short facts and read as a pair. */
+  .tdjs { margin: 0 0 var(--space-48); }
   /* THE ADDRESS KEEPS ITS INK. It is set at --t-h2 in the display face, so the
      site's default link colour -- accent, full underline -- would turn the
      loudest block on the page into the loudest link on the page, and it is an
@@ -700,7 +734,13 @@ const jsonLd = nodes.length === 1
      --lh-h2 and not a literal 1.25: tests/design-tokens.test.js refuses a
      value off the scale, and this is the address's own token rather than a
      number that happens to match it today. */
-  .prose { margin-bottom: var(--space-32); max-width: none; line-height: var(--lh-h2); }
+  .prose { margin: var(--space-48) 0; max-width: none; line-height: var(--lh-h2); }
+  /* THE LABEL ONLY, in the softer grey; the names keep full ink. 3.65:1 is
+     AA for LARGE text and this line is 28px here, so it clears the bar it is
+     judged against -- see the token's own note. Below 40rem the line drops to
+     16px, where the bar is 4.5:1 and 3.65 does not clear it, so the phone
+     rule at the end of this file puts the label back to --muted. */
+  .tdjs-label { color: var(--muted-soft); }
 
   /* Pill, per the reference's radius contrast -- and an INK label, not a
      cream one: cream on this orange is 3.79:1 and fails, ink is 4.77:1 and
@@ -769,6 +809,10 @@ const jsonLd = nodes.length === 1
       font-family: var(--font-body); font-weight: var(--weight);
       letter-spacing: normal;
     }
+    /* 16px here, so the label is NORMAL text and 4.5:1 applies. --muted-soft
+       is 3.65:1 and would fail; --muted is 5.68:1 and does not. The label
+       being a shade darker on a phone is the cheaper of the two prices. */
+    .tdjs-label { color: var(--muted); }
     .dates h2 { letter-spacing: normal; }
     /* :global, because these come out of <Content /> -- an organizer's own
        markdown -- and never carry this component's scope attribute. The
