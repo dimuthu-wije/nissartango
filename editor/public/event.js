@@ -1161,8 +1161,22 @@ function yourEventsSection() {
       if (ev.needs_review) tags.appendChild(el('span', 'à revoir', 'tag tag-flag'));
       li.appendChild(tags);
 
+      // A SERIES SAYS "Récurrence", NOT ITS FIRST DATE, from 2026-12-11.
+      //
+      // `starts_at` on a recurring event is the day the series BEGAN. On a
+      // weekly milonga running since September that is a date months in the
+      // past, printed beside a live event, which reads as an error in the
+      // row rather than as the start of a series. The date is not wrong; it
+      // answers a question nobody asked here.
+      //
+      // The word only, not the rhythm. "Chaque semaine" would say more and
+      // was not what was asked for; RECURRENCES above already holds those
+      // labels if it is ever wanted, and the change is one expression.
       const summary = el('span', null, 'summary');
-      summary.append(el('span', listWhen(ev.starts_at, ev.timezone), 'when'),
+      const when = (ev.recurrence && ev.recurrence !== 'none')
+        ? 'Récurrence'
+        : listWhen(ev.starts_at, ev.timezone);
+      summary.append(el('span', when, 'when'),
                      el('span', ` — ${ev.title}`));
       li.appendChild(summary);
 

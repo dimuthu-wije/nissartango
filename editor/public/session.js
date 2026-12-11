@@ -261,6 +261,28 @@ async function boot() {
         + 'ci-dessous aident à comprendre pourquoi.', 'note'));
     }
 
+    // THE ADDRESS, WRITTEN OUT, 2026-12-11. There is already a button below
+    // that swaps this panel for the sign-in form, and it is the better path
+    // when it works -- but it only works IN THIS BROWSER, which is exactly
+    // the assumption that fails here.
+    //
+    // The common way to land on this page is to open the link from a mail
+    // app, which runs its own in-app browser. A link requested there must
+    // then be opened there too: PKCE stores its verifier in localStorage, and
+    // that store belongs to the origin AND the browser instance. So the
+    // button quietly asks somebody to keep working inside a webview they did
+    // not choose. An address they can type into their usual browser is the
+    // only way out of that, and it was not on the page.
+    const back = el('p', null, 'note');
+    back.append(
+      'Vous pouvez aussi recommencer depuis ',
+      Object.assign(el('a', 'editor.nissartango.fr'),
+                    { href: 'https://editor.nissartango.fr/' }),
+      ' — à ouvrir dans le navigateur où vous lirez le nouveau lien. '
+      + "Un lien demandé ici ne peut se terminer qu'ici.",
+    );
+    b.appendChild(back);
+
     // Kept, not deleted: when somebody reports that signing in fails, this is
     // the difference between a guess and an answer.
     const details = el('details', null, 'diag');

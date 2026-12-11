@@ -140,6 +140,12 @@ export const recentlyDecided = () =>
  * a route to their own events at all. RLS scopes the answer per caller, so
  * neither one filters by organizer and neither one can get that wrong.
  *
+ * `recurrence` is selected for the second of them too, added 2026-12-11. A
+ * series' `starts_at` is the date it FIRST ran, which for a weekly milonga in
+ * its fourth month is a date months behind and tells an organizer nothing
+ * about the row they are looking at. The list prints the word instead; see
+ * the note where it is rendered.
+ *
  * `timezone` is selected for the second of them. An event carries its own
  * zone, and a list that prints every row in Europe/Paris is an hour out on a
  * stage in Buenos Aires. The queue asks for the same rows and ignores the
@@ -148,7 +154,7 @@ export const recentlyDecided = () =>
  */
 export const allEvents = (limit = 100) =>
   select(
-    'events?select=id,slug,title,formats,starts_at,timezone,city,status,needs_review' +
+    'events?select=id,slug,title,formats,starts_at,timezone,recurrence,city,status,needs_review' +
     `&order=starts_at.desc&limit=${Number(limit)}`,
   );
 

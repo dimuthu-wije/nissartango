@@ -557,8 +557,16 @@ const jsonLd = nodes.length === 1
      oversight. Teachers are the one value that is not self-evident -- if that
      ever matters, fold the word into the value ("Avec Mauro et Sol") rather
      than bringing the column back for a single row. */
+  /* 12 -> 24 between the answers, 2026-12-11. Each one is a small block of
+     its own -- a price with its payment note, a venue over three lines, an
+     organizer with links under it -- and at 12px they read as one paragraph
+     with odd breaks rather than as four separate facts.
+
+     24 AND NOT 32: the list's own bottom margin is 32, and a gap inside a
+     group has to stay smaller than the gap that separates the group from
+     what follows, or the grouping stops being visible. */
   .details {
-    display: grid; grid-template-columns: 1fr; gap: var(--space-12);
+    display: grid; grid-template-columns: 1fr; gap: var(--space-24);
     margin: 0 0 var(--space-32); padding: 0;
     font-size: var(--t-body);
   }
@@ -656,7 +664,30 @@ const jsonLd = nodes.length === 1
      46rem, so a wider box would stretch a 736px file across 1152 and go soft.
      The comment there claims the two are tied so they cannot drift; they are
      untied as of today, and the flyer's number is now its own. */
-  .prose { margin-bottom: var(--space-32); max-width: none; }
+  /* THE DESCRIPTION IS SET AT THE ADDRESS'S LEADING, 1.25, asked for on
+     2026-12-11 — and this goes BELOW the floor tokens.css names in capitals,
+     knowingly. That file says "1.5 AND NO FURTHER. It is the floor WCAG 1.4.8
+     names for line spacing inside a block of text […] Tighter is available
+     and would cost that." It is still true and this is the cost, paid on
+     purpose on one element rather than by moving the token.
+
+     WHY NOT --lh-body ITSELF: that token reaches base.css's `body` and the
+     editor's `font:` shorthand, and everything on both deployments inherits
+     it. The request was about a description on this page, so the override is
+     on this page.
+
+     DESKTOP ONLY, and that is not a hedge — it is what "like the address"
+     means. Below 40rem the breakpoint at the end of this file already puts
+     .details dd AND .prose on --lh-meta, which IS 1.5, so the address is 1.25
+     only at the widths where this rule applies. Matching it on a phone would
+     mean setting the description TIGHTER than the address it is copying, on
+     the narrower measure and the smaller type, which is where the criterion
+     bites hardest.
+
+     --lh-h2 and not a literal 1.25: tests/design-tokens.test.js refuses a
+     value off the scale, and this is the address's own token rather than a
+     number that happens to match it today. */
+  .prose { margin-bottom: var(--space-32); max-width: none; line-height: var(--lh-h2); }
 
   /* Pill, per the reference's radius contrast -- and an INK label, not a
      cream one: cream on this orange is 3.79:1 and fails, ink is 4.77:1 and

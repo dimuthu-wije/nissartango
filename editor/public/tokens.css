@@ -152,6 +152,15 @@
      measurement rather than by eye; the leading is held to the same standard.
      Tighter is available and would cost that.
 
+     ONE OVERRIDE NOW GOES BELOW IT, 2026-12-11, and it is recorded here
+     because a reader of this paragraph would otherwise conclude that nothing
+     does. The event page sets `.prose` to --lh-h2 (1.25) above 40rem, to
+     match the address directly under it; asked for, and the cost above is
+     what it costs. The TOKEN is unchanged and still 1.5 everywhere else --
+     including the whole editor, which inherits it through the `font:`
+     shorthand. If a second override appears, the honest move is to stop
+     calling 1.5 a floor rather than to keep appending exceptions.
+
      --lh-body reaches only two declarations -- base.css's `body` and the
      editor's own `font:` shorthand -- and everything else inherits it, which
      is why one line here is the whole change AND why it reaches the editor.
