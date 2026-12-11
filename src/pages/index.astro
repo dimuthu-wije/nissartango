@@ -868,31 +868,45 @@ const title = 'Nissartango — Agenda du tango à Nice';
        the row set at --lh-meta the leading already separates the lines, and
        what the gap separated was a column layout that no longer exists here.
        h3 keeps its own 4px margins, so the title still breathes. */
-    /* TWO COLUMNS ON A PHONE TOO, from 2026-12-11, asked for -- and this
-       reverses the stacking the comment directly above explains. That
-       comment is kept because its measurement was real and is NOT what is
-       being contradicted: it says "two columns need room for a 20rem date
-       beside a title, and a 448px shell cannot give it: at 30rem the title
-       column came out at 152px". True of a 20rem column. The type steps down
-       to --t-meta at this very breakpoint, so the date no longer needs
-       anything like 20rem -- 8rem holds "dimanche 13 décembre" over two
-       lines -- and the title column comes out at 203px on a 375px screen
-       rather than 152.
+    /* ONE FULL-WIDTH ROW AGAIN, WITH TWO COLUMNS INSIDE IT, 2026-12-11.
+       This replaces the 8rem/1fr split tried earlier the same day -- the
+       date beside the title -- which worked but cost the title its size:
+       203px could not hold 31px type, so the headline had to drop to 24 and
+       the row lost the one thing that made it scannable. The measurement
+       that forced that is kept two rules down, because it is the argument
+       for not trying the same thing again.
 
-       8rem AND NOT 7.5: at 120px the date column's own content measured
-       125px, so it bled 5px into the gap. The page did not scroll and
-       nothing was clipped, which is exactly why it would have survived
-       unnoticed; 128px is the first step on the scale that holds it.
+       What was wanted instead: the date, the eyebrow and the title keep the
+       full width, and only the two SECONDARY blocks sit side by side -- the
+       tDJ on the left, the organizer and the venue on the right. That buys
+       back the vertical space the split was after, out of the lines that can
+       afford to be narrow rather than out of the headline.
 
-       The row gap stays 0, for the reason the old comment gives: .what and
-       .where are stacked rows inside column 2 and their own leading already
-       separates them. Only a COLUMN gap is added. */
-    .events li { grid-template-columns: 8rem 1fr; gap: 0 var(--space-12); }
-    /* Under the title, not under the date: the same shape as the 62rem band,
-       and `display: block` for the same reason given there -- an address is a
-       sentence and must wrap at word boundaries rather than shrink as flex
-       items. */
-    .where { grid-column: 2; display: block; }
+       `.what { display: contents }` IS WHAT MAKES IT POSSIBLE. The tDJ is a
+       child of .what and the venue is .what's SIBLING, so the two share no
+       layout context at all: no grid, no flex, nothing. Dissolving .what
+       promotes its children to grid items of the row itself, and the pair
+       can then be placed in two columns. It costs nothing because .what
+       carries no rules of its own -- it has never been anything but a
+       grouping element, checked rather than assumed. */
+    .events li { grid-template-columns: 1fr 1fr; gap: 0 var(--space-12); }
+    .what { display: contents; }
+    .when, .type, h3, .status { grid-column: 1 / -1; }
+    .meta { grid-column: 1; }
+
+    /* FULL WIDTH BY DEFAULT, half only when there is a tDJ to sit beside.
+       Most events have none -- only a milonga or a soirée does -- so an
+       unconditional second column would leave the left half empty on the
+       majority of rows, which is the layout looking broken rather than
+       sparse.
+
+       `:has()` IS THE FIRST USE IN THIS REPO, and the reason it is safe here
+       is the direction it fails in: where it is not supported the rule is
+       dropped, .where keeps the full width above, and the row is simply the
+       stacked one it was yesterday. A browser without :has() gets the old
+       design, not a broken one. */
+    .where { grid-column: 1 / -1; display: block; }
+    .events li:has(.meta) .where { grid-column: 2; }
 
     /* THE EVENT PAGE'S SIZES, NOT JUST ITS FACES -- 2026-10-23, and it
        replaces the "one size across the stacked row" answer from earlier the
@@ -910,23 +924,24 @@ const title = 'Nissartango — Agenda du tango à Nice';
        shape asked for, and it is also what makes the row scannable: the one
        thing a reader is looking for is the only thing set large.
 
-       --t-h1 -> --t-h2 ON 2026-12-11, and the sentence above is why it had to
-       move rather than why it should not. "A lot of title" was right in a row
-       that ran the full width; the row is two columns here now, so the title
-       has 211px instead of 343 and 31px broke a three-word title across three
-       lines. Measured over the first six rows of the fixture at 375px:
+       IT WENT TO --t-h2 AND CAME BACK, both on 2026-12-11, and the trip is
+       kept because its measurement is the reason not to repeat it. For a few
+       hours the row was 8rem/1fr -- the date beside the title -- which left
+       the headline 203px and broke three words across three lines, so it had
+       to drop to 24px. Measured over the first six rows of the fixture at
+       375px, in that layout:
 
            31px   1381px tall, titles of up to 6 lines
            27px   1249px,                     5
            24px   1094px,                     4
            20px    999px,                     4
 
-       24 is the step that keeps the argument and pays for the column: still
-       half again the 16px everything else is set at, so the title is still
-       the only large thing, and a fifth of the height back. 20 buys almost
-       nothing more and leaves the title only a quarter above the rest, which
-       is where "the only thing set large" stops being true. */
-    h3 { font-size: var(--t-h2); line-height: var(--lh-h2); }
+       The row is full width again, so 31px fits as it always did and the
+       sentence above holds unchanged. What that table actually says is that
+       a narrow title column costs either the headline's size or a fifth of
+       the page's height -- which is why the vertical space was found in the
+       tDJ and the venue instead. */
+    h3 { font-size: var(--t-h1); line-height: var(--lh-h1); }
     /* --lh-h2 (1.25), matching the cards -- the two listings stack in ONE
        column on a phone, directly above one another, so 24px line boxes in a
        row against 20px in a card was visible as a mistake rather than as a
