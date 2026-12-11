@@ -29,6 +29,7 @@ import {
 import { ALLOWED, checkImage, storagePathFor } from '/image.js';
 import { zonedToInstant, partsInZone } from '/zone.js';
 import { FORMATS, formatsOf } from '/format.js';
+import { expand } from '/occurrences.js';   // verbatim copy; see its header
 import { validate, mayDelete } from '/validate.js';
 import '/banner.js';
 import { adminOnly } from '/admin-only.js';   // also, on import: the footer link
@@ -846,7 +847,9 @@ function renderSignedOut() {
  * and pretending otherwise would mean an unsaved form silently holding
  * exceptions that are already in the database.
  */
-function exceptionsSection(eventId, tz) {
+function exceptionsSection(ev) {
+  const eventId = ev.id;
+  const tz = ev.timezone || 'Europe/Paris';
   const b = box('idle', 'Exceptions',
     'Une seule date d\'un événement récurrent. Les dates annulées restent AFFICHÉES ' +
     'sur le site, signalées — « pas de practica le 15 août » rend plus service ' +
@@ -865,6 +868,10 @@ function exceptionsSection(eventId, tz) {
       return;
     }
     list.replaceChildren();
+    // Before the early return below: the picker must drop a date the moment it
+    // is used and get it back the moment the exception is removed, and the
+    // "no exceptions yet" case is exactly when every date is still on offer.
+    fillDates(rows);
     if (!rows.length) {
       list.appendChild(el('p', 'Aucune exception. Chaque occurrence a lieu comme prévu.', 'note'));
       return;
@@ -897,7 +904,69 @@ function exceptionsSection(eventId, tz) {
 
   // --- add one -------------------------------------------------------------
   const add = el('div', null, 'ex-add');
-  const date = input('date');
+
+  /**
+   * THE DATES THIS EVENT ACTUALLY HAS, not a calendar, from 2026-12-11.
+   *
+   * A free date picker let an organizer choose any day in history. Three ways
+   * that went wrong, and only the last one was visible:
+   *   - a date the series does not fall on produced a row the site expands
+   *     against nothing, so the exception simply never appeared;
+   *   - a date already carrying an exception failed on the unique key
+   *     (event_id, occurrence_date), as a refusal from the database;
+   *   - typing 2026-12-15 for a Tuesday series meant counting weeks by hand.
+   *
+   * EXPANDED WITH NO EXCEPTIONS -- `expand(ev, [], …)` -- and that empty array
+   * is load-bearing. Given its exceptions, expand() reports a MOVED occurrence
+   * under its new date, while `occurrence_date` is the date the series would
+   * have used. Passing them would offer the moved date as a key that does not
+   * exist. tests/occurrences-copy.test.js asserts that behaviour in both
+   * copies, so this reasoning is re-read rather than quietly invalidated.
+   *
+   * FUTURE ONLY. expand() starts at starts_at, so a weekly series running
+   * since September answers with every past Tuesday too; cancelling one of
+   * those changes nothing a reader can see.
+   */
+  const date = el('select');
+  const dateLabel = (key) => {
+    const [y, m, d] = key.split('-').map(Number);
+    try {
+      return new Intl.DateTimeFormat('fr-FR', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+      }).format(new Date(Date.UTC(y, m - 1, d)));
+    } catch { return key; }
+  };
+  const fillDates = (taken) => {
+    const used = new Set(taken.map((x) => x.occurrence_date));
+    const now = new Date();
+    let dates = [];
+    try {
+      dates = expand(ev, [], { now })
+        .filter((o) => o.start >= now)
+        .map((o) => o.dateKey)
+        .filter((k) => !used.has(k));
+    } catch {
+      // An event whose dates cannot be computed must not take the section
+      // down with it: the list of existing exceptions above is still useful.
+      dates = [];
+    }
+    date.replaceChildren();
+    if (!dates.length) {
+      const opt = el('option', 'Aucune date disponible');
+      opt.value = '';
+      date.appendChild(opt);
+      date.disabled = true;
+      addBtn.disabled = true;
+      return;
+    }
+    for (const k of dates) {
+      const opt = el('option', dateLabel(k));
+      opt.value = k;
+      date.appendChild(opt);
+    }
+    date.disabled = false;
+    addBtn.disabled = false;
+  };
   const kind = selectOf([{ value: 'cancelled', label: 'annulée' },
                          { value: 'moved', label: 'déplacée' }]);
   const note = input('text', { placeholder: 'Motif, affiché aux lecteurs (facultatif)' });
@@ -913,7 +982,10 @@ function exceptionsSection(eventId, tz) {
   const addBtn = el('button', 'Ajouter une exception', 'btn btn-quiet');
   addBtn.type = 'button';
   addBtn.addEventListener('click', async () => {
-    if (!date.value) { status.textContent = 'Choisissez une date.'; date.focus(); return; }
+    // Still guarded although the control is now a select: its one empty option
+    // is the "no dates left" case, and a disabled button is a state to assert
+    // rather than to trust.
+    if (!date.value) { status.textContent = 'Aucune date à excepter.'; date.focus(); return; }
     if (kind.value === 'moved' && !moved.value) {
       status.textContent = 'Une occurrence déplacée a besoin d\'une nouvelle date et heure.';
       moved.focus();
@@ -929,7 +1001,9 @@ function exceptionsSection(eventId, tz) {
         note: note.value.trim() || null,
         moved_starts_at: kind.value === 'moved' ? inputToInstant(moved.value, tz) : null,
       });
-      date.value = ''; note.value = ''; moved.value = '';
+      // `date` is a select and refresh() rebuilds its options, so there is
+      // nothing to clear there -- the date just used leaves the list.
+      note.value = ''; moved.value = '';
       status.textContent = '';
       await refresh();
     } catch (err) {
@@ -1320,7 +1394,7 @@ async function boot() {
     if (!existing && !template) frag.appendChild(yourEventsSection());
     frag.appendChild(wrap);
     // Only when the event exists: an exception is keyed by its id.
-    if (existing) frag.appendChild(exceptionsSection(existing.id, existing.timezone ?? 'Europe/Paris'));
+    if (existing) frag.appendChild(exceptionsSection(existing));
     // Last on the page, deliberately: the one irreversible thing here should be
     // the thing you have to scroll past everything else to reach.
     if (existing) frag.appendChild(deleteSection(existing));

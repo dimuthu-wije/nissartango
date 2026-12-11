@@ -165,8 +165,14 @@ const og = image ?? {
     </header>
     <main><slot /></main>
     <footer>
-      {/* EVERY format, in the canonical badge order of src/lib/format.js, and
-          tests/format.test.js fails if one is missing. Until 2026-12-03 this
+      {/* EVERY format, and tests/format.test.js fails if one is missing.
+          NOT in the canonical badge order any more: `milonga` and `cours`
+          were swapped on 2026-12-11 so the sentence opens on the thing most
+          people are here for, matching the lede on the agenda. The test
+          asserts the formats are NAMED and says so in as many words --
+          "rewording the sentence is free; dropping a format is not" -- so
+          reordering is free too, and the badge order in format.js is
+          untouched because it answers a different question. Until 2026-12-03 this
           listed seven of eight: `soirée` was the omission, and `spectacle` and
           `concert` were added the same day and would have gone missing the
           same silent way. A claim about what the agenda covers is the kind of
@@ -183,7 +189,7 @@ const og = image ?? {
           drawn into the social card by scripts/make-og-default.mjs. */}
       <p class="what">
         nissARTango — l'agenda du tango à Nice et sur la Côte d'Azur.
-        Cours, practicas, spectacles, concerts, milongas, stages,
+        Milongas, practicas, spectacles, concerts, cours, stages,
         festivals, marathons, encuentros et soirées.
       </p>
       <p class="invite">

@@ -63,10 +63,20 @@ const title = 'Nissartango — Agenda du tango à Nice';
       scroll below carries the full claim, which is why that one is asserted
       and this one is not.
 
-      The order is still the canonical badge order of src/lib/format.js with
-      the absent values removed, so the two lists cannot contradict each other
-      about what follows what. */}
-  <p class="intro">Cours, practicas, spectacles, concerts, milongas, stages et soirées de tango argentin à Nice et sur la Côte d'Azur</p>
+      THE ORDER IS EDITORIAL SINCE 2026-12-11, and no longer the canonical
+      badge order of src/lib/format.js -- `milonga` and `cours` were swapped
+      so the sentence opens on the thing most people are here for. This
+      comment said the two lists could not contradict each other about what
+      follows what; they now can, on purpose, and that is worth being plain
+      about rather than leaving a reader to find it.
+
+      IT COSTS NOTHING, and the reason is that the badge order answers a
+      different question. format.js orders the labels so a two-format evening
+      reads chronologically -- `Cours · Soirée` is a class and then dancing,
+      in the order it happens. Nothing in a sentence naming what the agenda
+      covers is chronological, so the two orders were only ever the same by
+      convenience. The footer carries the same swap. */}
+  <p class="intro">Milongas, practicas, spectacles, concerts, cours, stages et soirées de tango argentin à Nice et sur la Côte d'Azur</p>
 
   {/* THE TITLE SITS ON THE FIRST SECTION, 2026-10-23. It heads the listing
       rather than the document: the nav already says Agenda at the top of
@@ -146,7 +156,9 @@ const title = 'Nissartango — Agenda du tango à Nice';
                       declined: one slot saying two different things depending
                       on the event is worse than a slot that is sometimes
                       empty. */}
-                  {e.tdjs.length > 0 && <p class="meta">{e.tdjs.join(', ')}</p>}
+                  {e.tdjs.length > 0 && (
+                    <p class="meta"><span class="who-label">tDJ</span> {e.tdjs.join(', ')}</p>
+                  )}
                   {/* A STAMP, not a coloured sentence. The accent is already
                       spent on the eyebrow directly above, and a second warm
                       colour here would muddy against it -- so this is marked
@@ -244,7 +256,9 @@ const title = 'Nissartango — Agenda du tango à Nice';
                   since; this re-adds a who line, by request, and the dead
                   rules stop being dead. A `.card-tdjs` of my own would have
                   left them dead and added a near-duplicate beside them. */}
-              {e.tdjs.length > 0 && <p class="card-who">{e.tdjs.join(', ')}</p>}
+              {e.tdjs.length > 0 && (
+                <p class="card-who"><span class="who-label">tDJ</span> {e.tdjs.join(', ')}</p>
+              )}
               {/* The card says name + city, never the street: it is a
                   thumbnail, not an itinerary. The LINK still carries the full
                   address, because mapsQuery() builds from the row and not from
@@ -613,6 +627,18 @@ const title = 'Nissartango — Agenda du tango à Nice';
      by tests/design-tokens.test.js, which is the right refusal: there is one
      place a colour may be written down. */
   .by { margin: 0; color: var(--muted); }
+  /* THE WORD IS THE LABEL, THE NAME IS THE VALUE, 2026-12-11. A bare name
+     under a title said nothing about what it was -- the same ambiguity this
+     file already carried on the card, where the tDJ, the venue and the date
+     were three lines of identical type with nothing to tell them apart.
+     --muted is the organizer's own token, so the two secondary things on the
+     row are secondary in the same way.
+
+     ON THE CARD TOO, although only the row was asked for: it is the same
+     field with the same ambiguity on the same page, and a name labelled in
+     one list and bare in the other would read as an oversight. One line to
+     undo if that is wrong. */
+  .who-label { color: var(--muted); }
   .card-where { margin: 0; font-size: var(--t-body); line-height: var(--lh-h2); }
   .card-when, .card-who {
     margin: 0; font-size: var(--t-body); line-height: var(--lh-h2);

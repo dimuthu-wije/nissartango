@@ -532,12 +532,22 @@ const jsonLd = nodes.length === 1
    * width/height auto let the two caps fight it out while the aspect ratio
    * holds. For a 3:4 flyer the height cap binds; for a landscape one the width
    * cap does. */
+  /* CENTRED, 2026-12-11. It is capped at --width-prose and 60vh, so a flyer
+     narrower than the measure -- a portrait poster, which is most of them --
+     sat hard against the left edge with a ragged column of white beside it.
+     `margin-inline: auto` only does anything when the image is narrower than
+     its container, so a wide one is unaffected.
+
+     The bottom margin is written out in the shorthand rather than left in its
+     own declaration, so the three sides are read together and the next person
+     cannot change the centring without seeing the spacing. */
   .flyer {
     display: block;
     width: auto; height: auto;
     max-width: min(100%, var(--width-prose));
     max-height: 60vh;
-    border-radius: var(--radius-media); margin-bottom: var(--space-32);
+    border-radius: var(--radius-media);
+    margin: 0 auto var(--space-32);
   }
   /* NO LABEL COLUMN AND NO RULES, from 2026-10-14. This was a two-column
      definition list bracketed by hairlines: "Lieu" beside the venue, "Tarif"
@@ -557,17 +567,20 @@ const jsonLd = nodes.length === 1
      oversight. Teachers are the one value that is not self-evident -- if that
      ever matters, fold the word into the value ("Avec Mauro et Sol") rather
      than bringing the column back for a single row. */
-  /* 12 -> 24 between the answers, 2026-12-11. Each one is a small block of
-     its own -- a price with its payment note, a venue over three lines, an
-     organizer with links under it -- and at 12px they read as one paragraph
-     with odd breaks rather than as four separate facts.
+  /* 12 -> 24 -> 32 between the answers, both steps on 2026-12-11. Each one is
+     a small block of its own -- a price with its payment note, a venue over
+     three lines, an organizer with links under it -- and at 12px they read as
+     one paragraph with odd breaks rather than as four separate facts.
 
-     24 AND NOT 32: the list's own bottom margin is 32, and a gap inside a
-     group has to stay smaller than the gap that separates the group from
-     what follows, or the grouping stops being visible. */
+     THE BOTTOM MARGIN MOVES WITH IT, 32 -> 48, and that is the whole reason
+     the first step stopped at 24. A gap inside a group has to stay smaller
+     than the gap separating the group from what follows, or the grouping
+     stops being visible; raising the inner gap to 32 against a 32 margin
+     would have dissolved the list into four unrelated blocks. The ratio is
+     what carries the meaning, not either number. */
   .details {
-    display: grid; grid-template-columns: 1fr; gap: var(--space-24);
-    margin: 0 0 var(--space-32); padding: 0;
+    display: grid; grid-template-columns: 1fr; gap: var(--space-32);
+    margin: 0 0 var(--space-48); padding: 0;
     font-size: var(--t-body);
   }
   .details dt, .when .label {
