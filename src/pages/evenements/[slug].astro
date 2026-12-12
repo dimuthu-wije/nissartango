@@ -388,11 +388,17 @@ const jsonLd = nodes.length === 1
       line rather than a .label span, which would have been invisible for the
       same reason the others are.
 
+      NO LONGER THE ONLY VISIBLE ONE, since 2026-12-12: Professeur(s) in the
+      list below carries the same span for the same reason. Every <dt> is
+      still clipped -- that has not changed -- so a visible label there lives
+      inside the <dd> and the <dt> is marked aria-hidden's counterpart, which
+      that block explains.
+
       A normal space before the colon, matching "Paiement : …" in the list
       below rather than introducing a narrow no-break space this file has
       nowhere else. */}
   {e.tdjs.length > 0 && (
-    <p class="tdjs"><span class="tdjs-label">tDJ(s) :</span> {e.tdjs.join(', ')}</p>
+    <p class="tdjs"><span class="who-label">tDJ(s) :</span> {e.tdjs.join(', ')}</p>
   )}
 
   <dl class="details">
@@ -435,7 +441,29 @@ const jsonLd = nodes.length === 1
       </Place>
     </dd>
 
-    {e.teachers.length > 0 && (<><dt>Avec</dt><dd>{e.teachers.join(', ')}</dd></>)}
+    {/* PROFESSEUR(S) BEFORE THE NAMES, asked for on 2026-12-12, and NOTHING
+        AT ALL when the field is empty -- which the `length > 0` guard already
+        did and still does. An event with no teachers goes from the venue
+        straight to "Organisé par", with no label and no dash.
+
+        THE <dt> CHANGED FROM "Avec", and that is the half of this which is
+        not cosmetic. Every <dt> here is clipped and exists for a screen
+        reader only, so leaving it would have given one value two different
+        labels: "Professeur(s) :" on screen and "Avec" in the markup. The
+        visible span is therefore aria-hidden -- the <dt> already says it, and
+        without that a screen reader would read the label twice.
+
+        .who-label and not a new class: it is the same role in the same two
+        colours as the tDJ label above, and the name now matches
+        src/pages/index.astro, which has called it that since the tDJ label
+        was added to the agenda row. */}
+    {e.teachers.length > 0 && (<>
+      <dt>Professeur(s)</dt>
+      <dd>
+        <span class="who-label" aria-hidden="true">Professeur(s) :</span>{' '}
+        {e.teachers.join(', ')}
+      </dd>
+    </>)}
 
 
     <dt>Organisé par</dt>
@@ -739,8 +767,13 @@ const jsonLd = nodes.length === 1
      AA for LARGE text and this line is 28px here, so it clears the bar it is
      judged against -- see the token's own note. Below 40rem the line drops to
      16px, where the bar is 4.5:1 and 3.65 does not clear it, so the phone
-     rule at the end of this file puts the label back to --muted. */
-  .tdjs-label { color: var(--muted-soft); }
+     rule at the end of this file puts the label back to --muted.
+
+     BOTH LABELS SINCE 2026-12-12 -- "tDJ(s) :" in the paragraph above and
+     "Professeur(s) :" in the list below. The reasoning carries over without a
+     second measurement because `.details dd` shares `.tdjs`'s type rule: the
+     same 28px here, the same 16px on a phone. One judgement, two labels. */
+  .who-label { color: var(--muted-soft); }
 
   /* Pill, per the reference's radius contrast -- and an INK label, not a
      cream one: cream on this orange is 3.79:1 and fails, ink is 4.77:1 and
@@ -812,7 +845,7 @@ const jsonLd = nodes.length === 1
     /* 16px here, so the label is NORMAL text and 4.5:1 applies. --muted-soft
        is 3.65:1 and would fail; --muted is 5.68:1 and does not. The label
        being a shade darker on a phone is the cheaper of the two prices. */
-    .tdjs-label { color: var(--muted); }
+    .who-label { color: var(--muted); }
     .dates h2 { letter-spacing: normal; }
     /* :global, because these come out of <Content /> -- an organizer's own
        markdown -- and never carry this component's scope attribute. The

@@ -283,9 +283,17 @@ const EVENTS = [
   // débutants du lundi" would be the fixture committing the exact mislabelling
   // 20261210120000's header says this rule risks -- and the agenda would be
   // designed against it.
+  // TEACHERS AND A tDJ ON THE SAME EVENT, 2026-12-12, and this is the only
+  // row in the fixture that carries both. The event page labels each --
+  // "Professeur(s) :" in the details list, "tDJ(s) :" under the description
+  // -- in the same soft grey, and before this row there was no page on which
+  // the two could be looked at together. A class that opens an evening is
+  // also exactly where both are true in real life, so the coverage costs
+  // nothing: this row was already a Cours + Soirée with no teacher, which
+  // under-described its own formats.
   ev({ slug: `${day(1)}-cours-debutants`, title: 'Cours débutants puis soirée',
        starts_at: at(1, 19, 30), formats: ['cours', 'soiree'], city: 'Nice',
-       recurrence: 'weekly',
+       recurrence: 'weekly', teachers: ['Elena Vidal'], tdjs: ['DJ Nico'],
        recurrence_end: day(240), location_name: 'MJC Magnan', price_full: 15,
        duration_minutes: 90 }),
   ev({ slug: `${day(2)}-practica-du-mardi`, title: 'Practica du mardi',
