@@ -351,6 +351,26 @@ opposite and was wrong.
 Dashboard → **Authentication → Emails → Templates**, per project, not in this
 repo. Recorded here because nothing else records them.
 
+**THE SCOPE SENTENCE WAS CORRECTED 2026-12-13, in templates 1 and 2.** Both
+said *« l'agenda du tango et des danses sociales »*, which stopped being true
+on 2026-12-08 when the agenda became TANGO ONLY — see AGENTS.md, "What this
+is". Measured rather than assumed: a grep for the phrase across the repo
+returned eight hits, and these two were the only ones that were LIVE TEXT. The
+other six are comments in `src/layouts/Layout.astro`, `tests/format.test.js`,
+`scripts/make-og-default.mjs` and AGENTS.md, each recording that the phrase was
+removed. So these mails were the last place the old promise was still being
+made, and they were making it to the one audience that had never seen the site
+— a new organizer, in the first message this project ever sends them.
+
+They now carry the home page's own list of formats, from
+`src/pages/index.astro:79`. That sentence and the footer's differ (the footer
+adds festivals, marathons and encuentros); the lede was taken because it is the
+first thing a reader of the site meets.
+
+**EDITING THIS FILE CHANGES NO MAIL.** The templates live in the dashboard,
+per project. Until they are pasted there, the paragraphs below are a record of
+what SHOULD be sent and not of what is.
+
 **THREE of the six matter.** This said TWO until 2026-10-22, and the reasoning
 was sound about the wrong actor: *"`editor/public/auth.js` calls
 `signInWithOtp` with `create_user: false` and nothing else, so Confirm signup
@@ -393,8 +413,9 @@ Body:
   <p>Bonjour,</p>
 
   <p>Vous pouvez désormais publier vos événements sur
-    <strong>niss<span style="color:#E55039">ART</span>ango</strong>, l'agenda du
-    tango et des danses sociales à Nice et sur la Côte d'Azur.</p>
+    <strong>niss<span style="color:#E55039">ART</span>ango</strong>, l'agenda des
+    milongas, practicas, spectacles, concerts, cours, stages et soirées de tango
+    argentin à Nice et sur la Côte d'Azur.</p>
 
   <p style="margin:28px 0">
     <a href="{{ .ConfirmationURL }}"
@@ -436,8 +457,9 @@ Body:
   <p>Bonjour,</p>
 
   <p>Votre accès à <strong>niss<span style="color:#E55039">ART</span>ango</strong>
-    est prêt. C'est l'agenda du tango et des danses sociales à Nice et sur la
-    Côte d'Azur, et vous pouvez désormais y publier vos événements.</p>
+    est prêt. C'est l'agenda des milongas, practicas, spectacles, concerts,
+    cours, stages et soirées de tango argentin à Nice et sur la Côte d'Azur, et
+    vous pouvez désormais y publier vos événements.</p>
 
   <p style="margin:28px 0">
     <a href="{{ .ConfirmationURL }}"
