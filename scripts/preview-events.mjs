@@ -386,17 +386,34 @@ mkdirSync(ASSETS, { recursive: true });
 // Last run's placeholders go first. Every run invents new event ids, so the
 // filename changes while the old file stays -- and fetch-content's prune is
 // deliberately OFF under --from-snapshot, which is the only mode that reads
-// this fixture. Seven files for four flyers was the state on 2026-10-17 -- five
-// flyers since 2026-12-03, when the spectacle row joined -- and
-// Astro optimised every one of them into dist/. This only ever removes
-// `preview-*`, so a real flyer downloaded by fetch-content survives.
+// this fixture. Seven files for four flyers was the state on 2026-10-17, five
+// flyers from 2026-12-03 when the spectacle row joined, and THREE since
+// 2026-12-13 -- and Astro optimised every one of them into dist/. This only
+// ever removes `preview-*`, so a real flyer downloaded by fetch-content
+// survives.
 const stale = dropPlaceholders();
 if (stale) console.log(`  removed ${stale} placeholder image(s) from the previous run`);
 const TONES = ['#CFC8BE', '#C3BDB4', '#D6CFC5', '#BDB6AC'];
 let toned = 0;
+// THE FIRST THREE CARDS, and only those, since 2026-12-13.
+//
+// ONLY THE CARD GRID RENDERS A FLYER. index.astro reads `image_file` in the
+// Evenements section and nowhere else -- the "7 prochains jours" rows and the
+// "Aussi, regulierement" line have no image slot at all. So `stage-mauro` sat
+// on this list for two months and its placeholder was written, optimised into
+// dist/ and never once displayed: it is a day(5) event, and day(5) is a ROW.
+// Four visible flyers out of five written, and nothing said so.
+//
+// Why these three: the cards are the events whose next date is past the
+// seven-day window, in date order, so day(8), day(9) and day(11) are the
+// first three of the grid. Change an offset above and THIS list is what has
+// to be re-read -- the check is visual, in the card grid, not in this file.
+//
+// The rest of the grid stays bare ON PURPOSE. What a fixture is for is the
+// half-filled case: a flyer beside a card that has none is the comparison
+// being looked at, and a flyer on every card answers a question nobody asked.
 for (const e of EVENTS) {
-  if (!['stage-mauro', 'festival-tango', 'nuit-de-la-milonga', 'encuentro',
-        'spectacle'].some((k) => e.slug.includes(k))) continue;
+  if (!['bicilonga', 'encuentro', 'spectacle'].some((k) => e.slug.includes(k))) continue;
   // The name fetch-content would give it. That script derives image_file from
   // image_path by flattening, and SKIPS the download when the file is already
   // on disk -- so writing it under exactly that name makes the fixture satisfy
