@@ -127,7 +127,8 @@ suivante.
 propriétaire l'ajoute seul depuis **Organisateur → Membres → ajouter par
 e-mail**. Il faut seulement que son compte existe — sinon `NT006` le dit
 nommément. C'est la raison d'être du rôle `owner` : un organisateur gère ses
-propres gens sans repasser par vous.
+propres gens sans repasser par vous. Les deux cas où il n'y arrive pas sont
+dans « Ajouter un membre à une fiche qui existe déjà », plus bas.
 
 **Propriétaire ou Éditeur.** Propriétaire pour un véritable organisateur
 extérieur sur sa propre fiche : il modifie son nom, ses liens, ses coordonnées,
@@ -140,6 +141,123 @@ demander un lien avec une adresse inconnue est refusé. Son commentaire explique
 pourquoi — une inscription est une décision avec une conséquence de modération,
 et elle n'a pas sa place derrière un champ e-mail sur une page que n'importe
 qui peut ouvrir.
+
+---
+
+## Ajouter un membre à une fiche qui existe déjà
+
+**Dans le cas courant, ce n'est pas votre travail.** Le propriétaire de la
+fiche ajoute ses collègues lui-même depuis **Organisateur → Membres → Ajouter
+par e-mail**, choisit Éditeur ou Propriétaire, et c'est terminé. Rien ne part
+par courriel ; il prévient la personne de vive voix.
+
+Vous n'intervenez que dans **deux cas**, et ils ne se règlent pas de la même
+façon.
+
+### Cas A — la personne n'a pas encore de compte
+
+Le propriétaire a essayé, et l'éditeur lui a répondu :
+
+> Aucun compte pour adresse@exemple.fr. Transmettez cette adresse à
+> contact@nissartango.fr ; vous serez informé(e) de son inscription d'ici peu,
+> et vous pourrez alors l'ajouter ici.
+
+Il vous écrit donc, et c'est tout ce qu'il peut faire. C'est `NT006` : rien
+n'a été écrit, et créer un compte est une décision de modération que l'éditeur
+ne propose à personne — `requestLink()` envoie `create_user: false`.
+
+**Deux gestes, et le second n'est pas facultatif.**
+
+| | geste | où | qui reçoit quoi |
+|---|---|---|---|
+| 1 | **Invite user** | Authentication → Users → Invite user | le MEMBRE reçoit le gabarit *Invite user* |
+| 2 | **répondre au propriétaire** | votre messagerie, à la main | il apprend qu'il peut l'ajouter |
+
+**Vous ne créez PAS l'appartenance.** C'est le propriétaire qui ajoute la
+personne et choisit son rôle, depuis sa fiche. Lui seul sait si c'est un
+éditeur ou un co-propriétaire, et c'est le sens du rôle `owner` : il gère ses
+gens sans repasser par vous. Votre part s'arrête au compte.
+
+**« Invite user » ici, alors que la section précédente l'interdit.** Ce n'est
+pas une contradiction mais la même règle sur un cas différent. Pour un
+organisateur, mettre le courriel en dernier **supprime** la fenêtre où il est
+membre de rien. Pour un membre cette fenêtre ne peut pas être supprimée : le
+compte doit exister avant que quiconque puisse le rattacher
+(`organizer_members.user_id` référence `auth.users`), et celui qui le rattache
+est le propriétaire, ensuite. Elle est structurelle, donc le courriel du membre
+l'annonce — « votre accès est en préparation, il vous préviendra » — au lieu de
+faire comme si elle n'existait pas.
+
+Le membre reçoit le gabarit **Invite user**, et non **Confirm signup** : c'est
+le même texte amputé du paragraphe « Commencez par Organisateur », qui
+l'enverrait remplir une fiche qui n'est pas la sienne et dont le bouton
+Enregistrer lui serait désactivé. Les deux gabarits sont dans
+`supabase/PROJECT_SETUP.md` §1 et §2.
+
+#### Le courriel au propriétaire, à envoyer à la main
+
+> **Objet :** adresse@exemple.fr peut maintenant être ajoutée à votre fiche
+>
+> Bonjour,
+>
+> Le compte de adresse@exemple.fr est créé, et elle a reçu un courriel pour
+> l'activer.
+>
+> Vous pouvez maintenant l'ajouter : **editor.nissartango.fr → Organisateur →
+> votre fiche → Membres → Ajouter par e-mail**, avec cette même adresse.
+> Choisissez **Éditeur** si elle vous aide sur vos événements, **Propriétaire**
+> si elle doit aussi pouvoir modifier la fiche et gérer les membres.
+>
+> Ce geste ne la prévient de rien : dites-le-lui.
+
+**Pourquoi à la main, et ce que coûterait l'automatisation.** Le seul envoi
+automatique de ce projet est `workers/build-notifier`, et il passe par
+Cloudflare Email Routing, dont le binding est **épinglé à un destinataire
+unique** — `destination_address` dans son `wrangler.jsonc`, et son README
+nomme l'erreur, `E_RECIPIENT_NOT_ALLOWED`. Écrire à un organisateur quelconque
+est donc hors de portée de ce qui existe. Il faudrait un prestataire
+transactionnel, une clé d'API, un Worker et un déclencheur sur `auth.users`,
+pour quelques courriels par an. À reconsidérer le jour où l'intégration
+devient courante ; pas avant.
+
+### Cas B — la fiche n'a aucun propriétaire
+
+Alors personne ne peut rien y ajouter, et le cas existe aujourd'hui :
+**Chantal a zéro membre.** Une fiche sans membre n'apparaît dans la liste de
+personne, pas même la vôtre — `/organizer/` liste vos APPARTENANCES, et non
+les fiches que vous avez le droit de modifier. Les deux questions sont
+différentes et l'éditeur ne pose que la première.
+
+Vous l'atteignez par son identifiant :
+
+```sql
+select id, name, slug from public.organizers order by name;
+```
+
+puis `https://editor.nissartango.fr/organizer/?id=<id>`. La section Membres
+s'affiche normalement — `organizers_admin_all` vous en donne le droit — et le
+premier membre que vous ajoutez doit être **Propriétaire**. En Éditeur, la
+fiche resterait dans le même état : un éditeur ne voit pas la section Membres
+et ne peut donc attacher personne.
+
+C'est le seul cas où vous créez une appartenance vous-même, et c'est parce
+qu'il n'y a personne d'autre pour le faire.
+
+### Ce qui ne se passe pas
+
+**Rien n'est envoyé à la personne ajoutée.** `add_organizer_member` insère une
+ligne, et c'est tout : pas de courriel, pas de notification, aucune trace chez
+elle. Le seul courriel de ce parcours est celui du geste 1, qui active son
+compte — pas celui qui la rattache.
+
+**Ajouter une adresse déjà membre n'échoue pas** : elle change de rôle
+(`on conflict … do update set role`). C'est la façon prévue de promouvoir ou
+de rétrograder quelqu'un, et il n'y a pas d'autre bouton pour ça.
+
+**Un propriétaire n'a pas de bouton « Retirer ».** Un déclencheur refuse de
+laisser une fiche sans propriétaire, donc le bouton n'aurait servi qu'à
+produire une erreur. Pour retirer un co-propriétaire : le ré-ajouter en
+**Éditeur**, le bouton réapparaît, puis le retirer.
 
 ---
 

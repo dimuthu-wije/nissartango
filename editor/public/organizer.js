@@ -386,10 +386,17 @@ function membersSection(org) {
   const add = el('button', 'Ajouter', 'btn');
   add.type = 'button';
   row.append(mail, role, add);
+  // LE TABLEAU DE BORD N'EST PAS LE SIEN, corrigé le 2026-12-13. Ces deux
+  // messages disaient « Invitez-la depuis le tableau de bord Supabase
+  // (Authentication → Users → Invite user) » -- une instruction écrite pour
+  // l'administrateur et affichée au propriétaire, qui n'a aucun accès à ce
+  // tableau de bord. Pour lui c'était une impasse formulée comme une marche à
+  // suivre. Ce qu'il peut réellement faire est transmettre l'adresse.
   addWrap.append(row, el('p',
-    'La personne doit déjà avoir un compte : l\'éditeur ne permet pas d\'en '
-    + 'créer un soi-même. Invitez-la depuis le tableau de bord Supabase '
-    + '(Authentication → Users → Invite user), puis ajoutez-la ici. '
+    'La personne doit déjà avoir un compte. Si ce n\'est pas le cas, '
+    + 'transmettez son adresse à contact@nissartango.fr : vous serez '
+    + 'informé(e) de son inscription d\'ici peu, et vous pourrez alors '
+    + 'l\'ajouter ici et choisir son rôle. '
     + 'Ajouter quelqu\'un de déjà membre change son rôle.', 'hint'));
 
   add.addEventListener('click', async () => {
@@ -410,9 +417,15 @@ function membersSection(org) {
       // requestLink() sends create_user: false, so an unknown address is
       // refused with "Signups not allowed for otp". Found by rehearsing the
       // flow, 2026-10-03.
+      //
+      // Then it said "invite them from the Supabase dashboard", which is a
+      // real instruction addressed to the wrong person: the owner has no
+      // dashboard. Corrected 2026-12-13 -- see the hint above. "Réessayez" is
+      // gone with it, because retrying is not the next step; waiting is.
       status.textContent = err.code === 'NT006'
-        ? `Aucun compte pour ${email}. Invitez cette adresse depuis le tableau `
-          + 'de bord Supabase (Authentication → Users → Invite user), puis réessayez.'
+        ? `Aucun compte pour ${email}. Transmettez cette adresse à `
+          + 'contact@nissartango.fr ; vous serez informé(e) de son inscription '
+          + 'd\'ici peu, et vous pourrez alors l\'ajouter ici.'
         : `Refusé : ${err.message}`;
       status.className = 'note bad-text';
     } finally {

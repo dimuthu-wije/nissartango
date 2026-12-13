@@ -400,7 +400,30 @@ one hour, same browser. They cause nearly every failed sign-in, and the guide
 is on a site you reach by signing in — which is exactly where somebody who
 cannot sign in will not be looking.
 
-#### 1. Invite user
+#### 1. Invite user — le courriel du MEMBRE
+
+**THE TWO TEMPLATES ARE NOW SPLIT BY ROLE, 2026-12-13.** Supabase holds ONE
+`Confirm signup` per project, so a single template cannot say two things. The
+split uses the second template rather than compromising the first:
+
+    Confirm signup   un ORGANISATEUR    Add user (auto-confirm off),
+                                        then Send confirmation email
+    Invite user      un MEMBRE          Invite user
+
+An organizer owns a fiche and is told to fill it in — the « Commencez par
+Organisateur » paragraph, which §2 keeps. A member joins somebody else's
+fiche, has nothing to fill in, and that paragraph would send them to a page
+where the Save button is disabled. So it is absent here, by role and not by
+oversight.
+
+**AND THE « Send invitation » OBJECTION DOES NOT APPLY TO A MEMBER.**
+`docs/GUIDE-admin.md` tells you not to use that gesture for an organizer,
+because putting the mail last removes the window where they are a member of
+nothing. A member's window CANNOT be removed: `organizer_members.user_id`
+references `auth.users`, so the account must exist before anyone can attach
+them, and the person who attaches them is the owner, afterwards. The window is
+structural there, so the mail says so in its own words instead of pretending
+otherwise.
 
 Subject:
 
@@ -424,7 +447,13 @@ Body:
   </p>
 
   <p>Ce lien crée votre compte et vous connecte. <strong>Il ne sert qu'une
-    fois.</strong></p>
+    fois</strong>, et il doit être ouvert <strong>dans ce navigateur-ci</strong>
+    si vous lisez ce message sur l'ordinateur où vous travaillerez.</p>
+
+  <p>À votre première connexion, une page vous dira peut-être que votre accès
+    est <strong>en préparation</strong>. C'est normal et il n'y a rien à
+    refaire : l'organisateur qui vous a demandé(e) doit encore vous rattacher à
+    sa fiche. Il vous préviendra.</p>
 
   <p>Ensuite, tout se passe sur <strong>editor.nissartango.fr</strong>. Il n'y a
     pas de mot de passe : vous demandez un lien de connexion, vous l'ouvrez, vous
@@ -439,7 +468,7 @@ Body:
 </div>
 ```
 
-#### 2. Confirm signup — the organizer's FIRST contact
+#### 2. Confirm signup — le courriel de l'ORGANISATEUR, son premier contact
 
 Fired by **Send confirmation email** on a user created with auto-confirm off.
 That is now the last step of onboarding (`docs/GUIDE-admin.md`), so this is the
