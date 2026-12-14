@@ -13,6 +13,8 @@ import assert from 'node:assert/strict';
 import worker, {
   readDatabaseChecksum, readDeployedChecksum, triggerRebuild,
   cooldownVerdict, projectRef, DAILY_CRON, POLL_CRON,
+  readModerationPulse, pendingVerdict, pendingMessage, notifyTelegram,
+  NOTIFY_KEY, QUEUE_URL,
 } from '../src/index.mjs';
 
 const HOOK = 'https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/abc';
@@ -49,6 +51,14 @@ function withFetch(handlers, fn) {
     calls.push({ url: String(url), method: init.method ?? 'GET', init });
     for (const [match, res] of handlers) {
       if (String(url).includes(match)) return typeof res === 'function' ? res() : res;
+    }
+    // AN EMPTY QUEUE BY DEFAULT. Every invocation reads moderation_pulse from
+    // 2026-12-14, and the eight tests below it predate that job and are not
+    // about it. An empty queue makes the alert a no-op, so they go on
+    // asserting exactly what they asserted. A test that IS about the alert
+    // passes its own handler, which is matched first and wins.
+    if (String(url).includes('moderation_pulse')) {
+      return jsonRes([{ n_pending: 0, latest_pending_at: null }]);
     }
     throw new Error(`unexpected fetch: ${url}`);
   };
@@ -285,4 +295,130 @@ test('the crons in the code match the crons in wrangler.jsonc', async () => {
   const crons = [...raw.matchAll(/"((?:\*|\d)[^"]*\*[^"]*)"/g)].map((m) => m[1]);
   assert.ok(crons.includes(DAILY_CRON), `wrangler.jsonc is missing ${DAILY_CRON}`);
   assert.ok(crons.includes(POLL_CRON), `wrangler.jsonc is missing ${POLL_CRON}`);
+});
+
+// --- the moderation alert --------------------------------------------------
+//
+// Added 2026-12-14. The failure mode is the same shape as everything else in
+// this file: an alert that silently stops firing is indistinguishable from a
+// quiet queue, and a quiet queue is the normal state. Nothing on screen would
+// ever say which one you are in.
+
+const TG = 'https://api.telegram.org';
+const pulse = (n, at) => jsonRes([{ n_pending: n, latest_pending_at: at }]);
+const tgEnv = (over = {}) => env({
+  TELEGRAM_BOT_TOKEN: '123:SECRET-TOKEN',
+  TELEGRAM_CHAT_ID: '42',
+  ...over,
+});
+
+test('the queue read uses its own view and the public key', async () => {
+  await withFetch([['moderation_pulse', pulse(2, '2026-12-14T09:00:00Z')]], async (calls) => {
+    const row = await readModerationPulse(env());
+    assert.equal(row.n_pending, 2);
+    assert.match(calls[0].url, /\/rest\/v1\/moderation_pulse\?select=\*$/);
+    assert.equal(calls[0].init.headers.apikey, 'sb_publishable_test');
+  });
+});
+
+test('an empty queue says nothing', () => {
+  const v = pendingVerdict(null, { n_pending: 0, latest_pending_at: null });
+  assert.equal(v.fire, false);
+});
+
+test('the first submission ever fires', () => {
+  const v = pendingVerdict(null, { n_pending: 1, latest_pending_at: '2026-12-14T09:00:00Z' });
+  assert.equal(v.fire, true);
+  assert.equal(v.at, '2026-12-14T09:00:00Z');
+});
+
+test('the same submission is not announced twice', () => {
+  const seen = { at: '2026-12-14T09:00:00Z', n: 1 };
+  const v = pendingVerdict(seen, { n_pending: 1, latest_pending_at: '2026-12-14T09:00:00Z' });
+  assert.equal(v.fire, false);
+});
+
+test('a NEWER submission fires even though the count has not moved', () => {
+  // The case a count-only watermark loses: one approved, one arrived, still 1.
+  const seen = { at: '2026-12-14T09:00:00Z', n: 1 };
+  const v = pendingVerdict(seen, { n_pending: 1, latest_pending_at: '2026-12-14T09:30:00Z' });
+  assert.equal(v.fire, true);
+  assert.equal(v.n, 1);
+});
+
+test('a watermark from the future is not undone by an older queue', () => {
+  const seen = { at: '2026-12-14T10:00:00Z', n: 3 };
+  const v = pendingVerdict(seen, { n_pending: 2, latest_pending_at: '2026-12-14T09:00:00Z' });
+  assert.equal(v.fire, false);
+});
+
+test('the message is singular, plural, and carries the queue link', () => {
+  assert.match(pendingMessage(1), /^1 évènement attend /);
+  assert.match(pendingMessage(4), /^4 évènements attendent /);
+  assert.ok(pendingMessage(1).includes(QUEUE_URL));
+});
+
+test('no credentials is not a failure, it is off', async () => {
+  const r = await notifyTelegram(env(), 'x', async () => {
+    throw new Error('must not be called');
+  });
+  assert.equal(r.sent, false);
+});
+
+test('a telegram failure never carries the token into the message', async () => {
+  const thrown = await notifyTelegram(tgEnv(), 'x', async () => {
+    throw new Error('connect failed to https://api.telegram.org/bot123:SECRET-TOKEN/sendMessage');
+  }).then(() => null, (e) => e);
+  assert.ok(thrown, 'it should have thrown');
+  assert.ok(!thrown.message.includes('SECRET-TOKEN'), thrown.message);
+  assert.ok(thrown.message.includes('<token>'));
+});
+
+test('a submission produces one telegram call and records the watermark', async () => {
+  const kv = fakeKV();
+  await withFetch([
+    ['content_checksum', jsonRes([DB_ROW])],
+    ['moderation_pulse', pulse(2, '2026-12-14T09:00:00Z')],
+    ['build-info.json', jsonRes({ checksum: 'aaaa', project_ref: REF })],
+    [TG, jsonRes({ ok: true })],
+  ], async (calls) => {
+    await worker.scheduled({ cron: POLL_CRON }, tgEnv({ REBUILD_STATE: kv }), {});
+    const sent = calls.filter((c) => c.url.startsWith(TG));
+    assert.equal(sent.length, 1);
+    assert.equal(JSON.parse(sent[0].init.body).chat_id, '42');
+    assert.match(JSON.parse(sent[0].init.body).text, /2 évènements/);
+    assert.equal((await kv.get(NOTIFY_KEY)).at, '2026-12-14T09:00:00Z');
+  });
+});
+
+test('a telegram outage leaves the watermark alone, so the next tick retries', async () => {
+  const kv = fakeKV();
+  await withFetch([
+    ['content_checksum', jsonRes([DB_ROW])],
+    ['moderation_pulse', pulse(1, '2026-12-14T09:00:00Z')],
+    ['build-info.json', jsonRes({ checksum: 'aaaa', project_ref: REF })],
+    [TG, jsonRes({ description: 'Bad Gateway' }, 502)],
+  ], async () => {
+    await assert.rejects(
+      worker.scheduled({ cron: POLL_CRON }, tgEnv({ REBUILD_STATE: kv }), {}),
+      /telegram sendMessage failed: 502/,
+    );
+    assert.equal(await kv.get(NOTIFY_KEY), null);
+  });
+});
+
+test('a telegram outage does NOT stop the rebuild', async () => {
+  // The whole point of collecting errors and throwing last. A notification
+  // channel must never be able to freeze the site's content.
+  const kv = fakeKV();
+  await withFetch([
+    ['content_checksum', jsonRes([DB_ROW])],
+    ['moderation_pulse', pulse(1, '2026-12-14T09:00:00Z')],
+    ['build-info.json', jsonRes({ content_checksum: 'DRIFTED', project_ref: REF })],
+    [TG, jsonRes({}, 500)],
+    [HOOK, jsonRes({ result: { id: 'b1' } })],
+  ], async (calls) => {
+    await assert.rejects(worker.scheduled({ cron: POLL_CRON }, tgEnv({ REBUILD_STATE: kv }), {}));
+    assert.equal(hookPosts(calls).length, 1, 'the rebuild still fired');
+  });
 });

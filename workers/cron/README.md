@@ -124,6 +124,46 @@ half that hides problems and not the half that reports them.
 **7. Deploy.** `npm run deploy:cron` — it also refuses while the KV namespace
 id is still a placeholder, so this cannot be half-done.
 
+## The moderation alert — Telegram, added 2026-12-14
+
+A second job on the same clock, and only the clock is shared. Every tick it
+reads `moderation_pulse` and, if a submission has arrived since the last one
+it announced, sends one Telegram message.
+
+**It is off until two secrets exist**, and that is not a failure state: the
+rebuild loop must not start throwing because a feature has not been
+configured. `notifyTelegram` returns `{sent:false}` and the tick logs
+`not sent (no TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)`.
+
+    npx wrangler secret put TELEGRAM_BOT_TOKEN --config workers/cron/wrangler.jsonc
+    npx wrangler secret put TELEGRAM_CHAT_ID  --config workers/cron/wrangler.jsonc
+
+The token comes from `@BotFather`; the chat id from writing to your own bot
+once and reading `message.chat.id` out of
+`https://api.telegram.org/bot<token>/getUpdates`. **Neither goes in a file** —
+this repository is public, and the token is a credential that can post as the
+bot to anyone who has ever talked to it.
+
+**The watermark is a timestamp, not a count.** `max(created_at)` over the
+pending rows, kept in KV under `notify:pending`. A count loses an alert:
+approve one submission while another arrives inside the same ten minutes and
+`n_pending` has not moved, so a count-watching poller says nothing about work
+nobody has seen.
+
+**It is written only after a successful send**, so a Telegram outage costs a
+repeated attempt rather than a submission nobody hears about.
+
+**It cannot delay or suppress a rebuild.** Its failure is collected like every
+other and thrown at the very end, after each job has been attempted — asserted
+by *a telegram outage does NOT stop the rebuild* in `test/cron.test.js`.
+
+**Why a new view rather than a wider read.** `content_checksum` is computed
+over the approved-only `_public` views, so a pending event moves nothing in
+it: not the digest, not `n_events`. `moderation_pulse` (20261214120000)
+returns a count and a timestamp, no row of any kind, and is the fifth and last
+thing `anon` may read — `supabase/tests/grants_check.sql` check 1 enumerates
+that surface exactly and names it.
+
 ## Checking it works
 
 ### The acceptance test: a real content change, observed reaching the site

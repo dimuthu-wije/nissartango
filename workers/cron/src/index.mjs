@@ -5,13 +5,26 @@
  * "nothing in the public path calls Supabase at runtime" structural rather
  * than remembered. Putting a scheduled handler on it would undo that.
  *
- * It runs a RECONCILIATION LOOP, not a notification pipeline. Every ten
- * minutes it reads two facts and compares them:
+ * It runs a RECONCILIATION LOOP. Every ten minutes it reads two facts and
+ * compares them:
  *
  *     the checksum the live site says it was built from   (/build-info.json)
  *     the checksum the database says its content is now   (content_checksum)
  *
  * Different -> POST the deploy hook. That is the whole mechanism.
+ *
+ * THIS SAID "not a notification pipeline" UNTIL 2026-12-14, and the sentence
+ * was load-bearing: the loop's virtue is that it converges on a state rather
+ * than reacting to an event, so it recovers from a missed tick by itself.
+ * That is still true of the rebuild. A second, SEPARATE job now rides the
+ * same schedule -- telling the maintainer that an event is waiting in the
+ * moderation queue -- and it is a notification, so the claim had to go rather
+ * than be quietly falsified.
+ *
+ * The two share only the clock. The alert reads a different view, keeps a
+ * different KV key, and cannot delay or suppress a rebuild: its failure is
+ * collected like any other and thrown at the very end, after every job has
+ * been attempted.
  *
  * Why not a database webhook. pg_net does not retry: net.http_post is
  * fire-and-forget with a 2s default timeout, so a webhook can be silently
@@ -45,6 +58,18 @@ const DAILY_CRON = '15 3 * * *';    // must match wrangler.jsonc
 const POLL_CRON = '*/10 * * * *';
 
 const KV_KEY = 'rebuild:last';
+
+/**
+ * A SEPARATE key, not a field in the rebuild state. The rebuild's record is
+ * rewritten on every trigger and on the daily job; folding a watermark into
+ * it would mean a rebuild silently resetting what the alert remembers, and
+ * the failure would look like "Telegram is broken" rather than "two things
+ * share one row".
+ */
+const NOTIFY_KEY = 'notify:pending';
+
+/** Where the queue lives, for the message to be actionable on a phone. */
+const QUEUE_URL = 'https://editor.nissartango.fr/queue/';
 
 /**
  * Backoff for a checksum that has been triggered before and is STILL drifting
@@ -81,6 +106,106 @@ export async function readDatabaseChecksum(env, fetchImpl = fetch) {
   const row = Array.isArray(rows) ? rows[0] : rows;
   if (!row?.checksum) throw new Error('content_checksum returned no checksum');
   return row;
+}
+
+/**
+ * The moderation queue, as two numbers.
+ *
+ * A SECOND READ AND NOT A WIDER FIRST ONE. content_checksum is computed over
+ * the approved-only _public views, so nothing it returns moves when an event
+ * is submitted -- see 20261214120000, which adds this view for exactly that
+ * reason. Keeping them apart also keeps the keep-alive honest: the rebuild
+ * loop still rises and falls on content_checksum alone.
+ */
+export async function readModerationPulse(env, fetchImpl = fetch) {
+  const url = `${env.SUPABASE_URL}/rest/v1/moderation_pulse?select=*`;
+  const res = await fetchImpl(url, {
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`moderation_pulse read failed: ${res.status} ${await res.text()}`);
+  }
+  const rows = await res.json();
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  if (!row) throw new Error('moderation_pulse returned no row');
+  return row;
+}
+
+/**
+ * Should this tick say anything?
+ *
+ * THE WATERMARK IS A TIMESTAMP, NOT A COUNT, and that is the whole design.
+ * Approve one submission while another arrives inside the same ten-minute
+ * window and n_pending is unchanged -- a poller watching the count would stay
+ * silent about work nobody has seen. max(created_at) over the pending rows
+ * only moves forward as work arrives.
+ *
+ * SILENCE WHEN THE QUEUE IS MERELY NON-EMPTY is deliberate. A queue you have
+ * decided not to empty today is not news tomorrow morning, and a daily
+ * reminder is how a channel gets muted.
+ *
+ * Pure, and exported, because every branch here is a thing worth asserting
+ * without a network.
+ */
+export function pendingVerdict(last, pulse) {
+  const n = Number(pulse?.n_pending ?? 0);
+  const at = pulse?.latest_pending_at ?? null;
+  if (!n || !at) return { fire: false, n, why: 'queue empty' };
+  if (!last?.at) return { fire: true, n, at, why: 'first alert' };
+  const seen = Date.parse(last.at);
+  const now = Date.parse(at);
+  if (!Number.isFinite(now)) return { fire: false, n, why: `unparseable latest_pending_at ${at}` };
+  if (Number.isFinite(seen) && now <= seen) {
+    return { fire: false, n, why: 'nothing newer than the last alert' };
+  }
+  return { fire: true, n, at, why: 'newer submission' };
+}
+
+/** French, because the only reader is the maintainer. */
+export function pendingMessage(n) {
+  return n === 1
+    ? `1 évènement attend dans la file.\n${QUEUE_URL}`
+    : `${n} évènements attendent dans la file.\n${QUEUE_URL}`;
+}
+
+/**
+ * Send one message, or say plainly that it could not.
+ *
+ * THE TOKEN IS IN THE URL, which is Telegram's design and not a choice here,
+ * so nothing in this function may let it reach a log. A fetch failure can
+ * carry the request URL in its message, so every error out of here is
+ * rebuilt and then scrubbed. The repository is public and this Worker's logs
+ * are not; neither is a reason to be casual with a credential.
+ *
+ * MISSING CREDENTIALS ARE NOT AN ERROR. Until `wrangler secret put` has been
+ * run, the alert is simply off, and the rebuild loop must not start failing
+ * because a feature has not been configured yet.
+ */
+export async function notifyTelegram(env, text, fetchImpl = fetch) {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  const chat = env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return { sent: false, why: 'no TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID' };
+
+  const scrub = (v) => String(v).split(token).join('<token>');
+  let res;
+  try {
+    res = await fetchImpl(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }),
+    });
+  } catch (err) {
+    throw new Error(`telegram sendMessage failed: ${scrub(err?.message ?? err)}`);
+  }
+  if (!res.ok) {
+    let body = '';
+    try { body = await res.text(); } catch { /* the status is the useful half */ }
+    throw new Error(`telegram sendMessage failed: ${res.status} ${scrub(body)}`);
+  }
+  return { sent: true };
 }
 
 /**
@@ -164,14 +289,14 @@ export function cooldownVerdict(last, checksum, now) {
   };
 }
 
-async function readState(env) {
+async function readState(env, key = KV_KEY) {
   if (!env.REBUILD_STATE) return null;
-  try { return await env.REBUILD_STATE.get(KV_KEY, 'json'); } catch { return null; }
+  try { return await env.REBUILD_STATE.get(key, 'json'); } catch { return null; }
 }
 
-async function writeState(env, state) {
+async function writeState(env, state, key = KV_KEY) {
   if (!env.REBUILD_STATE) return;
-  try { await env.REBUILD_STATE.put(KV_KEY, JSON.stringify(state)); } catch { /* not worth failing over */ }
+  try { await env.REBUILD_STATE.put(key, JSON.stringify(state)); } catch { /* not worth failing over */ }
 }
 
 export default {
@@ -190,7 +315,36 @@ export default {
       errors.push(err);
     }
 
-    // 2. The daily rebuild answers to nothing here: no drift check, no
+    // 2. The moderation alert. BEFORE the daily branch, which returns early:
+    //    a submission that lands overnight should not wait for the next poll
+    //    just because the 03:15 tick came first. It is its own job -- its own
+    //    view, its own KV key -- and it cannot stop a rebuild: a failure goes
+    //    into `errors` and is thrown at the very end, like every other.
+    //
+    //    THE WATERMARK IS WRITTEN ONLY AFTER A SUCCESSFUL SEND. Writing it
+    //    first would turn one Telegram outage into a submission nobody is
+    //    ever told about, which is worse than a repeated alert.
+    try {
+      const pulse = await readModerationPulse(env);
+      const seen = await readState(env, NOTIFY_KEY);
+      const verdict = pendingVerdict(seen, pulse);
+      if (!verdict.fire) {
+        console.log(`queue: ${verdict.n} pending — silent (${verdict.why})`);
+      } else {
+        const r = await notifyTelegram(env, pendingMessage(verdict.n));
+        if (r.sent) {
+          await writeState(env, { at: verdict.at, n: verdict.n }, NOTIFY_KEY);
+          console.log(`queue: ${verdict.n} pending — told (${verdict.why})`);
+        } else {
+          console.log(`queue: ${verdict.n} pending — not sent (${r.why})`);
+        }
+      }
+    } catch (err) {
+      console.error(String(err));
+      errors.push(err);
+    }
+
+    // 3. The daily rebuild answers to nothing here: no drift check, no
     //    cooldown. It exists for the change this loop is blind to.
     if (event.cron === DAILY_CRON) {
       try {
@@ -207,7 +361,7 @@ export default {
       return;
     }
 
-    // 3. The poll.
+    // 4. The poll.
     if (db) {
       const live = await readDeployedChecksum(env);
       if (live.checksum === db.checksum) {
@@ -257,4 +411,4 @@ export default {
   },
 };
 
-export { DAILY_CRON, POLL_CRON, KV_KEY, BACKOFF_MINUTES };
+export { DAILY_CRON, POLL_CRON, KV_KEY, NOTIFY_KEY, QUEUE_URL, BACKOFF_MINUTES };

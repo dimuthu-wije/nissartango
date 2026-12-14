@@ -27,8 +27,13 @@ with checks as (
   -- This expectation was stale from the day that migration was written and
   -- only surfaced on 2026-09-09, the first time this file was ever run. See
   -- `npm run check:db`, which exists so that does not happen twice.
+  -- moderation_pulse is the FIFTH, added 2026-12-14 by 20261214120000. Same
+  -- argument as content_checksum and a narrower one: it returns a count of
+  -- pending events and the newest of their created_at, and no row of any
+  -- kind. The poller needs it because content_checksum is computed over the
+  -- approved-only _public views and is therefore blind to the queue.
   select 1 as n, 'anon: table/view privileges in public' as check_name,
-         'content_checksum:SELECT event_exceptions_public:SELECT events_public:SELECT organizers_public:SELECT' as expected,
+         'content_checksum:SELECT event_exceptions_public:SELECT events_public:SELECT moderation_pulse:SELECT organizers_public:SELECT' as expected,
          coalesce(string_agg(distinct table_name || ':' || privilege_type, ' '
                              order by table_name || ':' || privilege_type), 'none') as actual
     from information_schema.role_table_grants
