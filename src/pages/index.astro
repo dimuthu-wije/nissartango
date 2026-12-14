@@ -728,11 +728,21 @@ const title = 'Nissartango — Agenda du tango à Nice';
   @media (max-width: 30rem) {
     .card.has-flyer { grid-template-columns: 1fr; gap: var(--space-12); }
 
-    /* THE FLYER SITS BETWEEN THE KICKER AND THE TITLE, not above both. It was
-       above the whole card first, which made the card open on an image with no
-       word of context -- on a page of them you scroll past three pictures
-       before learning what any of them is. The kicker first says what KIND of
-       thing this is, then the flyer shows it, then the title names it.
+    /* THE FLYER SITS UNDER THE TITLE, from 2026-12-14, asked for by the
+       maintainer after seeing it on a phone.
+
+       It was above the whole card first, which made the card open on an image
+       with no word of context -- on a page of them you scroll past three
+       pictures before learning what any of them is. The fix then was to slip
+       it between the kicker and the title: kind, picture, name.
+
+       That is now reversed to kind, name, picture, and the earlier reasoning
+       is kept rather than deleted because it still rules out the ORIGINAL
+       arrangement. What it got wrong was treating the kicker as enough
+       context: « SPECTACLE » says what sort of thing this is, not which one,
+       so the picture still arrived before the only line that identifies it.
+       A title then its poster is the order of a listing; a poster then its
+       title is the order of a gallery, and this is a listing.
 
        .card-text is a pure wrapper with no styles of its own: it exists only so
        the text is ONE grid item beside the media on wide screens. display:
@@ -745,8 +755,8 @@ const title = 'Nissartango — Agenda du tango à Nice';
        keeping both would have stacked one on the other. */
     .card.has-flyer .card-text { display: contents; }
     .card.has-flyer .type       { order: 1; }
-    .card.has-flyer .card-media { order: 2; }
-    .card.has-flyer h3          { order: 3; margin: 0; }
+    .card.has-flyer h3          { order: 2; margin: 0; }
+    .card.has-flyer .card-media { order: 3; }
     /* .card-who HAD NO ORDER until 2026-12-14, and an item without one is
        order 0 -- so the tDJ line would have been placed BEFORE the kicker,
        at the very top of the card, above the thing that says what kind of
@@ -757,10 +767,11 @@ const title = 'Nissartango — Agenda du tango à Nice';
        flyer, the milonga has the tDJ. The first event with both would have
        triggered it.
 
-       Its place is here, between the title and the venue, which is where it
-       sits in the DOM and in the wide layout. Adding it renumbers the two
-       below rather than squeezing in beside them: consecutive integers are
-       what makes the next insertion obvious. */
+       Its place is after the flyer and before the venue -- the same point in
+       the text sequence it occupies in the DOM and in the wide layout, with
+       the picture now slipped in above it. Adding it renumbers the two below
+       rather than squeezing in beside them: consecutive integers are what
+       makes the next insertion obvious. */
     .card.has-flyer .card-who   { order: 4; }
     .card.has-flyer .card-where { order: 5; }
     .card.has-flyer .card-when  { order: 6; margin-top: 0; }
@@ -774,8 +785,15 @@ const title = 'Nissartango — Agenda du tango à Nice';
 
        So the gap goes to the text's spacing and the IMAGE buys its own air
        back with a margin. 4 + 8 lands the flyer 12px clear on both sides,
-       exactly where it was, while the three text lines close up. Measured
-       after: type-media 12, media-h3 12, h3-where 4, where-when 4. */
+       exactly where it was, while the text lines close up.
+
+       RE-MEASURED 2026-12-14, after the flyer moved below the title: the
+       numbers are unchanged where it matters, because the margin follows the
+       image rather than the position. type-h3 4, h3-media 12, media-who 12,
+       who-where 4, where-when 4 -- still 12 on both sides of the picture and
+       4 between every pair of text lines. The line this replaces read
+       `type-media 12, media-h3 12, h3-where 4` and described a sequence that
+       no longer exists. */
     .card.has-flyer { gap: var(--space-4); }
     .card.has-flyer .card-media { margin: var(--space-8) 0; }
 
