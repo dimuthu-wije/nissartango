@@ -227,8 +227,13 @@ function eventNode(o: any) {
        DEDUPLICATED, because somebody who teaches the class and then plays the
        milonga is one person in two fields of the same event, and listing them
        twice would say two performers to anything parsing this. */
-    ...(e.teachers.length || e.tdjs.length ? {
-      performer: [...new Set([...e.teachers, ...e.tdjs])]
+    /* o.tdjs AND NOT e.tdjs, from 2026-12-14. This builder already runs once
+       per occurrence -- it is why previousStartDate above can exist -- so a
+       date with its own DJ now says so to a machine as well as to a reader.
+       Using the series' list here would have published the usual DJ against
+       a date somebody else is playing, in the half nobody looks at. */
+    ...(e.teachers.length || o.tdjs.length ? {
+      performer: [...new Set([...e.teachers, ...o.tdjs])]
         .map((n: string) => ({ '@type': 'Person', name: n })),
     } : {}),
     ...(offers ? { offers } : {}),
@@ -513,6 +518,15 @@ const jsonLd = nodes.length === 1
             {fmtDay(o.start, tz)} {spanLabel(o.start, e.duration_minutes, tz)}
             {o.cancelled && <> — annulé{o.note ? ` (${o.note})` : ''}</>}
             {o.moved && <> — déplacé{o.note ? ` (${o.note})` : ''}</>}
+            {/* ONLY WHEN IT DIFFERS from the series, which is named once
+                under the date at the top of this page. Repeating the usual
+                DJ on all twenty lines would bury the one line that is news,
+                which is the same reasoning that collapses a regular series
+                into a single agenda row. Nothing at all on a cancelled date:
+                no one plays. */}
+            {!o.cancelled && o.tdjs.length > 0
+              && o.tdjs.join(', ') !== e.tdjs.join(', ')
+              && <> — tDJ : {o.tdjs.join(', ')}</>}
           </li>
         ))}
       </ul>

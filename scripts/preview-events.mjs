@@ -440,6 +440,13 @@ const EXCEPTIONS = [
     note: 'salle indisponible', moved_starts_at: null },
   { event_id: find('practica-du-mardi'), occurrence_date: day(16), kind: 'moved',
     note: 'décalée d’une heure', moved_starts_at: at(16, 21, 30) },
+  // A DATE WITH ITS OWN tDJ, from 2026-12-14 -- the third kind of exception.
+  // On the weekly Casita milonga, which already carries Paola Ruiz for the
+  // series, so the fixture shows an OVERRIDE and not just a value appearing
+  // from nowhere. It is the only way to see, in one screenshot, that the
+  // collapsed series still says Paola while this one Thursday says Marco.
+  { event_id: find('milonga-casita'), occurrence_date: day(18), kind: 'altered',
+    note: null, moved_starts_at: null, tdjs: ['Marco Lenzi'] },
 ];
 
 writeFileSync(FAKE, JSON.stringify({

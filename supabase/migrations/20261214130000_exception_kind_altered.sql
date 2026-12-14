@@ -1,0 +1,36 @@
+-- ============================================================================
+-- 20261214130000_exception_kind_altered.sql
+--
+-- A third kind of exception: `altered`. This date happens, at its usual time,
+-- but something about it differs.
+--
+-- ALONE IN ITS OWN MIGRATION, and that is not tidiness. PostgreSQL refuses to
+-- USE an enum value in the transaction that added it, and supabase db push
+-- runs each migration in a transaction. A single file that added `altered`
+-- and then wrote a CHECK naming it, or seeded a row with it, would fail --
+-- and fail only when run, which is why the split is made before the first
+-- run rather than after it. 20261214140000 is the half that uses it.
+--
+-- WHY A THIRD VALUE AND NOT A REUSED ONE. `moved` is taken, and taking it
+-- would be the exact mistake 20260930120000's successor already rejected for
+-- per-occurrence DURATION: the constraint reads
+--
+--     check ((kind = 'moved') = (moved_starts_at is not null))
+--
+-- so a date whose only change is its tDJ would have to be filed as MOVED to
+-- the time it was always at. The page then labels it « déplacée » and emits
+-- schema.org previousStartDate -- publishing a claim that something was
+-- rescheduled when it was not. A wrong word to every reader, to avoid one
+-- enum value.
+--
+-- AN ENUM AND NOT A CHECK, which is the opposite of what this project chose
+-- for `events.formats`. The difference is what the column holds: `formats`
+-- is an open vocabulary that gains a value whenever the agenda meets a new
+-- kind of evening, and every addition there was a migration nobody wanted.
+-- `kind` is CLOSED -- it enumerates the three things that can happen to a
+-- date, not a vocabulary of the world -- and the three are structural: each
+-- one is read by name in occurrences.js and renders differently. Adding a
+-- fourth would be a code change regardless of how the column is typed.
+-- ============================================================================
+
+alter type public.exception_kind add value if not exists 'altered';

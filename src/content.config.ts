@@ -147,9 +147,16 @@ const exceptions = defineCollection({
   schema: z.object({
     event_id: uuid,
     occurrence_date: z.string(),
-    kind: z.enum(['cancelled', 'moved']),
+    // 'altered' since 20261214130000: this date happens, at its usual time,
+    // and something about it differs. Today that something is the tDJ.
+    kind: z.enum(['cancelled', 'moved', 'altered']),
     note: nullableString,
     moved_starts_at: nullableString,
+    // EMPTY MEANS INHERIT the series' tdjs; a value REPLACES it. The default
+    // matters for more than tidiness: a snapshot fetched before the column
+    // existed has no such key, and defaulting here is what let the site be
+    // deployed before the migration rather than in lockstep with it.
+    tdjs: z.array(z.string()).default([]),
   }),
 });
 

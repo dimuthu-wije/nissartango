@@ -61,10 +61,11 @@ const MAX_OCCURRENCES = 200;
  *   recurrence_end:string|null, extra_dates:string[],
  *   cancelled_at:string|null, cancellation_note:string|null,
  *   [k:string]: any }} EventRow */
-/** @typedef {{ event_id:string, occurrence_date:string, kind:'cancelled'|'moved',
- *   note:string|null, moved_starts_at:string|null }} ExceptionRow */
+/** @typedef {{ event_id:string, occurrence_date:string,
+ *   kind:'cancelled'|'moved'|'altered',
+ *   note:string|null, moved_starts_at:string|null, tdjs?:string[] }} ExceptionRow */
 /** @typedef {{ event:EventRow, start:Date, dateKey:string, cancelled:boolean,
- *   moved:boolean, note:string|null }} Occurrence */
+ *   moved:boolean, altered:boolean, note:string|null, tdjs:string[] }} Occurrence */
 
 const STEP = {
   weekly: { days: 7 },
@@ -179,11 +180,30 @@ function occurrence(event, start, tz, byDate) {
   const dateKey = localDateKey(start, tz);
   const x = byDate.get(dateKey);
 
+  /* THE DATE'S OWN tDJ, RESOLVED HERE AND NOWHERE ELSE, from 2026-12-14.
+     Every template then reads `o.tdjs` and none of them has to know that an
+     override exists -- which is the point: the agenda row, the card, the
+     event page's date list and the schema.org node would otherwise each
+     carry the same two-line fallback, and the first one forgotten would show
+     the series' DJ on a night somebody else is playing.
+
+     EMPTY MEANS INHERIT, and empty is the common case. A value REPLACES the
+     series' list rather than adding to it, so there is deliberately no way
+     to say "nobody plays tonight" while the series has a tDJ. Same shape as
+     duration_minutes, where leaving the field empty is itself the answer.
+
+     `?? []` on the event side because a snapshot fetched before the column
+     existed has no key at all -- the same reason content.config.ts defaults
+     it. */
+  const tdjs = x && Array.isArray(x.tdjs) && x.tdjs.length
+    ? x.tdjs
+    : (event.tdjs ?? []);
+
   if (x && x.kind === 'moved' && x.moved_starts_at) {
     const movedStart = new Date(x.moved_starts_at);
     return {
       event, start: movedStart, dateKey: localDateKey(movedStart, tz),
-      cancelled: false, moved: true, note: x.note ?? null,
+      cancelled: false, moved: true, altered: false, note: x.note ?? null, tdjs,
       // The date this occurrence WOULD have fallen on. schema.org's
       // previousStartDate wants it, and it is the only place it still exists.
       previousStart: start,
@@ -193,7 +213,14 @@ function occurrence(event, start, tz, byDate) {
     event, start, dateKey,
     cancelled: Boolean(x && x.kind === 'cancelled'),
     moved: false,
+    // `altered` is the DB's own word for "this date happens as scheduled and
+    // something about it differs". Carried rather than inferred from tdjs:
+    // the templates must be able to tell a date whose DJ was overridden from
+    // one that merely inherited the series' list, and comparing arrays to
+    // find out would be guessing at what the editor meant.
+    altered: Boolean(x && x.kind === 'altered'),
     note: x?.note ?? null,
+    tdjs,
   };
 }
 
@@ -351,7 +378,16 @@ export function sections(occurrences = []) {
       stream.push(o);
       continue;
     }
-    if (o.cancelled || o.moved) stream.push(o);
+    /* ALTERED JOINS THEM on 2026-12-14, and it is the same sentence this
+       section was built on: the stream carries the dates a regular does NOT
+       behave normally. A guest tDJ is exactly that -- « jeudi, c'est Marco
+       qui passe » is the second most useful line this agenda can print about
+       a weekly milonga, after « pas de milonga ce jeudi ».
+
+       Leaving it out would have made the column writable and invisible: the
+       series collapses to one row, that row shows the USUAL DJ, and the one
+       date that differs never appears chronologically at all. */
+    if (o.cancelled || o.moved || o.altered) stream.push(o);
 
     const key = o.event.id ?? o.event.slug;
     const list = byEvent.get(key) ?? [];

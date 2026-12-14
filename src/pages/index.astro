@@ -156,8 +156,14 @@ const title = 'Nissartango — Agenda du tango à Nice';
                       declined: one slot saying two different things depending
                       on the event is worse than a slot that is sometimes
                       empty. */}
-                  {e.tdjs.length > 0 && (
-                    <p class="meta"><span class="who-label">tDJ</span> {e.tdjs.join(', ')}</p>
+                  {/* o.tdjs AND NOT e.tdjs, from 2026-12-14: a date can name
+                      its own tDJ, and occurrence() has already resolved which
+                      one applies. On a run folded into one row this is the
+                      FIRST date's -- an honest limit rather than an oversight,
+                      since the row shows one line and a run with two different
+                      DJs has no single answer to give. */}
+                  {o.tdjs.length > 0 && (
+                    <p class="meta"><span class="who-label">tDJ</span> {o.tdjs.join(', ')}</p>
                   )}
                   {/* A STAMP, not a coloured sentence. The accent is already
                       spent on the eyebrow directly above, and a second warm
@@ -256,8 +262,11 @@ const title = 'Nissartango — Agenda du tango à Nice';
                   since; this re-adds a who line, by request, and the dead
                   rules stop being dead. A `.card-tdjs` of my own would have
                   left them dead and added a near-duplicate beside them. */}
-              {e.tdjs.length > 0 && (
-                <p class="card-who"><span class="who-label">tDJ</span> {e.tdjs.join(', ')}</p>
+              {/* `shown` is the date this card advertises, so this is that
+                  date's tDJ -- a guest on the next occurrence is named on the
+                  card rather than hidden behind the series' usual one. */}
+              {shown.tdjs.length > 0 && (
+                <p class="card-who"><span class="who-label">tDJ</span> {shown.tdjs.join(', ')}</p>
               )}
               {/* The card says name + city, never the street: it is a
                   thumbnail, not an itinerary. The LINK still carries the full

@@ -23,7 +23,7 @@
 import { getSession, hasSession, claimsOf } from '/auth.js';
 import {
   myOrganizers, allEvents, getEvent, createEvent, updateEvent,
-  listExceptions, addException, removeException, uploadEventImage,
+  listExceptions, upsertException, removeException, uploadEventImage,
   deleteEvent, deleteEventImage, AuthExpired,
 } from '/api.js';
 import { ALLOWED, checkImage, storagePathFor } from '/image.js';
@@ -72,11 +72,6 @@ const TIMEZONES = [
   'Europe/Paris', 'Europe/London', 'Europe/Madrid', 'Europe/Rome',
   'Europe/Berlin', 'Europe/Lisbon', 'America/Argentina/Buenos_Aires', 'UTC',
 ];
-
-// Exception kinds, shown in French. The VALUE goes to the database --
-// event_exceptions.kind is an enum of exactly these two -- so only the label
-// changes, and the row's tag class still keys off the raw value.
-const EXCEPTION_KINDS = { cancelled: 'annulée', moved: 'déplacée' };
 
 // Same map as queue.js. The VALUE is the database enum; only the word changes.
 const STATUS_LABELS = {
@@ -847,17 +842,74 @@ function renderSignedOut() {
  * and pretending otherwise would mean an unsaved form silently holding
  * exceptions that are already in the database.
  */
-function exceptionsSection(ev) {
+/**
+ * LES DATES — one row per occurrence, from 2026-12-14.
+ *
+ * REPLACES THE "EXCEPTIONS" SECTION rather than sitting beside it. The key in
+ * the database is (event_id, occurrence_date): ONE row per date, carrying the
+ * cancellation, the move, the note and now the tDJ. Two interfaces writing
+ * that one row would let an organizer cancel a date in one list and give it a
+ * DJ in the other, then read two tables telling two stories about a single
+ * fact.
+ *
+ * THE DATES ARE GIVEN, NOT CHOSEN, which the old section had already learned:
+ * a free date picker let somebody pick a day the series does not fall on, and
+ * the exception then matched nothing and simply never appeared. Here there is
+ * no picker left at all.
+ *
+ * `expand(ev, [], …)` -- the empty array is load-bearing. Given its own
+ * exceptions, expand() reports a MOVED occurrence under its NEW date, while
+ * occurrence_date is the date the series would have used. Passing them would
+ * key rows by a date that does not exist.
+ *
+ * FUTURE ONLY, and six months out, because that is what expand() answers and
+ * what the site itself shows. Both are said on screen: a grid that silently
+ * stops at June would send somebody looking for July.
+ *
+ * SAVED ROW BY ROW, on change, and NOT by the form's Enregistrer button.
+ * Twenty-six rows in one submission is one failure away from a half-written
+ * season, and each date is independent of every other. The hint says so,
+ * because a form with two saving rules has to admit it.
+ *
+ * AN EMPTY ROW IS DELETED. Normal, no tDJ, no note: there is nothing to
+ * store, and every exception row costs a pass through the moderation queue.
+ * The database refuses the empty case too (event_exceptions_altered_says_
+ * something), so this is the polite half of a rule that is enforced anyway.
+ */
+function datesSection(ev) {
   const eventId = ev.id;
   const tz = ev.timezone || 'Europe/Paris';
-  const b = box('idle', 'Exceptions',
-    'Une seule date d\'un événement récurrent. Les dates annulées restent AFFICHÉES ' +
-    'sur le site, signalées — « pas de practica le 15 août » rend plus service ' +
-    'à un lecteur qu\'une semaine qui disparaît en silence.');
+  const seriesTdjs = (ev.tdjs ?? []).join(', ');
 
-  const list = el('div', null, 'ex-list');
-  const status = el('p', null, 'note');
+  const b = box('idle', 'Les dates',
+    'Chaque date de cet événement, sur les six prochains mois. Laissez une '
+    + 'ligne vide et elle se déroule normalement. Un tDJ saisi ici REMPLACE '
+    + 'celui de l\'événement, pour cette date seulement. '
+    + 'Chaque ligne s\'enregistre toute seule : le bouton Enregistrer '
+    + 'en haut ne concerne pas cette section.');
+
+  const list = el('div', null, 'dates-grid');
   b.appendChild(list);
+
+  /* THE CONFIRMATION HAS TO SURVIVE THE REDRAW. Each save re-reads the whole
+     grid -- the row we hold was built from the form, and the database may
+     have had an opinion -- and that redraw destroys the very element that
+     just said « Enregistré ». Measured against dev on 2026-12-14: the write
+     landed, the row came back correct, and the status line was empty, so the
+     only feedback a save gave was that nothing appeared to happen.
+
+     So the message outlives its row: it is kept here by date and re-applied
+     to whichever element takes that date's place, then cleared. */
+  let flash = null;
+
+  const dateLabel = (key) => {
+    const [y, m, d] = key.split('-').map(Number);
+    try {
+      return new Intl.DateTimeFormat('fr-FR', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+      }).format(new Date(Date.UTC(y, m - 1, d)));
+    } catch { return key; }
+  };
 
   const refresh = async () => {
     let rows;
@@ -867,155 +919,112 @@ function exceptionsSection(ev) {
       list.replaceChildren(el('p', `Chargement impossible : ${err.message}`, 'field-error'));
       return;
     }
-    list.replaceChildren();
-    // Before the early return below: the picker must drop a date the moment it
-    // is used and get it back the moment the exception is removed, and the
-    // "no exceptions yet" case is exactly when every date is still on offer.
-    fillDates(rows);
-    if (!rows.length) {
-      list.appendChild(el('p', 'Aucune exception. Chaque occurrence a lieu comme prévu.', 'note'));
-      return;
-    }
-    for (const x of rows) {
-      const row = el('div', null, 'ex-row');
-      row.appendChild(el('span', x.occurrence_date, 'ex-date'));
-      row.appendChild(el('span', EXCEPTION_KINDS[x.kind] ?? x.kind,
-        `tag tag-${x.kind === 'cancelled' ? 'rejected' : 'pending'}`));
-      if (x.kind === 'moved' && x.moved_starts_at) {
-        row.appendChild(el('span', `→ ${instantToInput(x.moved_starts_at, tz).replace('T', ' ')}`, 'muted'));
-      }
-      if (x.note) row.appendChild(el('span', x.note, 'muted'));
-      const rm = el('button', 'Supprimer', 'btn btn-quiet');
-      rm.type = 'button';
-      rm.addEventListener('click', async () => {
-        rm.disabled = true;
-        status.textContent = 'Suppression…';
-        try { await removeException(eventId, x.occurrence_date); status.textContent = ''; await refresh(); }
-        catch (err) {
-          if (err instanceof AuthExpired) return renderExpired();
-          rm.disabled = false;
-          status.textContent = `Échec : ${err.message}`;
-        }
-      });
-      row.appendChild(rm);
-      list.appendChild(row);
-    }
-  };
+    const byDate = new Map(rows.map((x) => [x.occurrence_date, x]));
 
-  // --- add one -------------------------------------------------------------
-  const add = el('div', null, 'ex-add');
-
-  /**
-   * THE DATES THIS EVENT ACTUALLY HAS, not a calendar, from 2026-12-11.
-   *
-   * A free date picker let an organizer choose any day in history. Three ways
-   * that went wrong, and only the last one was visible:
-   *   - a date the series does not fall on produced a row the site expands
-   *     against nothing, so the exception simply never appeared;
-   *   - a date already carrying an exception failed on the unique key
-   *     (event_id, occurrence_date), as a refusal from the database;
-   *   - typing 2026-12-15 for a Tuesday series meant counting weeks by hand.
-   *
-   * EXPANDED WITH NO EXCEPTIONS -- `expand(ev, [], …)` -- and that empty array
-   * is load-bearing. Given its exceptions, expand() reports a MOVED occurrence
-   * under its new date, while `occurrence_date` is the date the series would
-   * have used. Passing them would offer the moved date as a key that does not
-   * exist. tests/occurrences-copy.test.js asserts that behaviour in both
-   * copies, so this reasoning is re-read rather than quietly invalidated.
-   *
-   * FUTURE ONLY. expand() starts at starts_at, so a weekly series running
-   * since September answers with every past Tuesday too; cancelling one of
-   * those changes nothing a reader can see.
-   */
-  const date = el('select');
-  const dateLabel = (key) => {
-    const [y, m, d] = key.split('-').map(Number);
-    try {
-      return new Intl.DateTimeFormat('fr-FR', {
-        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-      }).format(new Date(Date.UTC(y, m - 1, d)));
-    } catch { return key; }
-  };
-  const fillDates = (taken) => {
-    const used = new Set(taken.map((x) => x.occurrence_date));
-    const now = new Date();
     let dates = [];
     try {
-      dates = expand(ev, [], { now })
-        .filter((o) => o.start >= now)
-        .map((o) => o.dateKey)
-        .filter((k) => !used.has(k));
+      const now = new Date();
+      dates = expand(ev, [], { now }).filter((o) => o.start >= now).map((o) => o.dateKey);
     } catch {
-      // An event whose dates cannot be computed must not take the section
-      // down with it: the list of existing exceptions above is still useful.
-      dates = [];
+      // A series whose dates cannot be computed must not take the section
+      // down: say so once rather than render an empty grid that looks settled.
+      list.replaceChildren(el('p', 'Impossible de calculer les dates de cette série.', 'field-error'));
+      return;
     }
-    date.replaceChildren();
+
+    list.replaceChildren();
     if (!dates.length) {
-      const opt = el('option', 'Aucune date disponible');
-      opt.value = '';
-      date.appendChild(opt);
-      date.disabled = true;
-      addBtn.disabled = true;
+      list.appendChild(el('p', 'Aucune date à venir dans les six prochains mois.', 'note'));
       return;
     }
-    for (const k of dates) {
-      const opt = el('option', dateLabel(k));
-      opt.value = k;
-      date.appendChild(opt);
-    }
-    date.disabled = false;
-    addBtn.disabled = false;
+
+    for (const key of dates) list.appendChild(dateRow(key, byDate.get(key) ?? null));
+    flash = null;
   };
-  const kind = selectOf([{ value: 'cancelled', label: 'annulée' },
-                         { value: 'moved', label: 'déplacée' }]);
-  const note = input('text', { placeholder: 'Motif, affiché aux lecteurs (facultatif)' });
-  const moved = input('datetime-local');
-  const movedWrap = el('div', null, 'field');
-  movedWrap.append(Object.assign(el('label', 'Déplacée au'), { htmlFor: 'ex-moved' }), moved);
-  moved.id = 'ex-moved';
 
-  const syncKind = () => { movedWrap.hidden = kind.value !== 'moved'; };
-  kind.addEventListener('change', syncKind);
-  syncKind();
-
-  const addBtn = el('button', 'Ajouter une exception', 'btn btn-quiet');
-  addBtn.type = 'button';
-  addBtn.addEventListener('click', async () => {
-    // Still guarded although the control is now a select: its one empty option
-    // is the "no dates left" case, and a disabled button is a state to assert
-    // rather than to trust.
-    if (!date.value) { status.textContent = 'Aucune date à excepter.'; date.focus(); return; }
-    if (kind.value === 'moved' && !moved.value) {
-      status.textContent = 'Une occurrence déplacée a besoin d\'une nouvelle date et heure.';
-      moved.focus();
-      return;
+  function dateRow(key, x) {
+    const row = el('div', null, 'date-row');
+    const st = el('span', null, 'date-status');
+    if (flash && flash.key === key) {
+      st.textContent = flash.text;
+      st.className = `date-status ${flash.cls}`;
     }
-    addBtn.disabled = true;
-    status.textContent = 'Ajout…';
-    try {
-      await addException({
-        event_id: eventId,
-        occurrence_date: date.value,          // a DATE. No time, deliberately.
-        kind: kind.value,
-        note: note.value.trim() || null,
-        moved_starts_at: kind.value === 'moved' ? inputToInstant(moved.value, tz) : null,
-      });
-      // `date` is a select and refresh() rebuilds its options, so there is
-      // nothing to clear there -- the date just used leaves the list.
-      note.value = ''; moved.value = '';
-      status.textContent = '';
-      await refresh();
-    } catch (err) {
-      if (err instanceof AuthExpired) return renderExpired();
-      status.textContent = `Refusé : ${err.message}`;
-    } finally {
-      addBtn.disabled = false;
-    }
-  });
 
-  add.append(date, kind, note, addBtn);
-  b.append(add, movedWrap, status);
+    row.appendChild(el('span', dateLabel(key), 'date-when'));
+
+    const etat = el('select');
+    for (const [v, label] of [['normale', 'Normale'], ['cancelled', 'Annulée'], ['moved', 'Déplacée']]) {
+      const o = el('option', label);
+      o.value = v;
+      etat.appendChild(o);
+    }
+    etat.value = x && (x.kind === 'cancelled' || x.kind === 'moved') ? x.kind : 'normale';
+
+    const moved = input('datetime-local', {
+      value: x && x.moved_starts_at ? instantToInput(x.moved_starts_at, tz) : '',
+    });
+    moved.hidden = etat.value !== 'moved';
+
+    const tdjs = input('text', {
+      value: (x && x.tdjs ? x.tdjs : []).join(', '),
+      placeholder: seriesTdjs || 'tDJ',
+    });
+    const note = input('text', { value: (x && x.note) || '', placeholder: 'note (facultatif)' });
+
+    const save = async () => {
+      const names = tdjs.value.split(',').map((s) => s.trim()).filter(Boolean);
+      const noteVal = note.value.trim() || null;
+      const kindVal = etat.value === 'normale' ? 'altered' : etat.value;
+
+      if (kindVal === 'moved' && !moved.value) {
+        st.textContent = 'Une date déplacée a besoin d\'une nouvelle heure.';
+        st.className = 'date-status bad-text';
+        moved.focus();
+        return;
+      }
+      // NOTHING TO SAY -> NO ROW. Normal, no tDJ, no note.
+      const empty = kindVal === 'altered' && !names.length && !noteVal;
+
+      st.textContent = empty ? 'Suppression…' : 'Enregistrement…';
+      st.className = 'date-status';
+      try {
+        if (empty) {
+          if (x) await removeException(eventId, key);
+        } else {
+          await upsertException({
+            event_id: eventId,
+            occurrence_date: key,          // a DATE. No time, deliberately.
+            kind: kindVal,
+            note: noteVal,
+            moved_starts_at: kindVal === 'moved' ? inputToInstant(moved.value, tz) : null,
+            tdjs: names,
+          });
+        }
+        // Re-read rather than trust: the row we hold was built from the form,
+        // and the database may have had an opinion (a trigger, a default).
+        // `flash` carries the word across that redraw.
+        flash = { key, text: empty ? 'Ligne effacée' : 'Enregistré', cls: 'ok-text' };
+        await refresh();
+      } catch (err) {
+        if (err instanceof AuthExpired) return renderExpired();
+        st.textContent = `Refusé : ${err.message}`;
+        st.className = 'date-status bad-text';
+      }
+    };
+
+    etat.addEventListener('change', () => {
+      moved.hidden = etat.value !== 'moved';
+      // A cancelled date has no DJ: nobody plays. Cleared rather than
+      // disabled, so what is stored matches what is on screen.
+      if (etat.value === 'cancelled') tdjs.value = '';
+      save();
+    });
+    for (const c of [moved, tdjs, note]) c.addEventListener('change', save);
+
+    row.append(etat, moved, tdjs, note, st);
+    return row;
+  }
+
   refresh();
   return b;
 }
@@ -1191,7 +1200,7 @@ function listWhen(iso, tz) {
  * answers with the ones this caller may see, so there is no organizer filter
  * here to get wrong -- and an admin correctly gets all of them.
  *
- * FILLED IN AFTER IT IS RETURNED, like exceptionsSection(). The create form
+ * FILLED IN AFTER IT IS RETURNED, like datesSection(). The create form
  * must not wait on this round trip, and a list that fails to load must not take
  * the form down with it.
  */
@@ -1394,7 +1403,7 @@ async function boot() {
     if (!existing && !template) frag.appendChild(yourEventsSection());
     frag.appendChild(wrap);
     // Only when the event exists: an exception is keyed by its id.
-    if (existing) frag.appendChild(exceptionsSection(existing));
+    if (existing) frag.appendChild(datesSection(existing));
     // Last on the page, deliberately: the one irreversible thing here should be
     // the thing you have to scroll past everything else to reach.
     if (existing) frag.appendChild(deleteSection(existing));

@@ -560,40 +560,50 @@ a.btn { text-decoration: none; display: inline-block; }
 .field-check .hint,
 .field-check .field-error { flex: 1 0 100%; margin-top: 0.3rem; }
 
-.ex-list { margin: 0.9rem 0; }
+/* LES DATES — one row per occurrence of a series, 2026-12-14. Replaces the
+   .ex-* block, which styled a list of exceptions plus a form to add one; the
+   grid is both at once, so an "add" row has nothing left to do.
 
-.ex-row {
-  display: flex;
+   A GRID AND NOT A TABLE. The date column is fixed so the dates line up and
+   the eye can run down them; everything else shares what is left. On a phone
+   the whole thing stacks -- five controls side by side do not fit 375px, and
+   a table would have scrolled sideways. */
+.dates-grid { margin: 0.9rem 0; }
+
+.date-row {
+  display: grid;
+  grid-template-columns: 13rem 7.5rem 1fr 1fr auto;
+  gap: 0.4rem 0.6rem;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
   padding: 0.45rem 0;
   border-top: 1px solid var(--rule);
-  font-size: var(--t-body);
+  font-size: var(--t-meta);
 }
 
-.ex-row .btn { margin-top: 0; margin-left: auto; padding: 0.3rem 0.6rem; font-size: var(--t-meta); }
+.date-when { color: var(--ink); }
 
-.ex-date { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-
-.ex-add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  margin-top: 0.9rem;
-}
-
-.ex-add input[type="text"] { flex: 1 1 12rem; }
-
-.ex-add input,
-.ex-add select {
+.date-row input,
+.date-row select {
   font: inherit;
-  padding: 0.45rem 0.6rem;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 6px;
 }
 
-.ex-add .btn { margin-top: 0; }
+.date-row input[hidden] { display: none; }
+
+/* Its own line when it has something to say, and no reserved space when it
+   has not: a column kept empty for a message that appears twice a season
+   would narrow the fields that are used every time. */
+.date-status { grid-column: 1 / -1; font-size: var(--t-caption); color: var(--muted); }
+.date-status:empty { display: none; }
+.date-status.ok-text { color: var(--muted); }
+.date-status.bad-text { color: var(--bad); }
+
+@media (max-width: 40rem) {
+  .date-row { grid-template-columns: 1fr; }
+  .date-when { font-weight: var(--weight-strong); }
+}

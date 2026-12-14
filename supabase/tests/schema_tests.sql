@@ -333,6 +333,42 @@ select must_fail('one exception per occurrence date',
   $$insert into public.event_exceptions (event_id, occurrence_date)
     values ('33333333-3333-3333-3333-333333333333', date '2026-08-18')$$);
 
+-- --- a date's own tDJ (20261214130000 + 20261214140000) --------------------
+-- `altered` is the third kind: this date happens, at its usual time, and
+-- something about it differs. It exists so that a tDJ change is not filed as
+-- `moved` -- which would label the date « déplacée » to the reader and emit
+-- schema.org previousStartDate, a claim that nothing was rescheduled could
+-- not justify.
+select must_fail('an altered date must say what differs',
+  $$insert into public.event_exceptions (event_id, occurrence_date, kind)
+    values ('33333333-3333-3333-3333-333333333333', date '2026-08-25', 'altered')$$);
+
+select must_fail('an altered date is not a moved one',
+  $$insert into public.event_exceptions (event_id, occurrence_date, kind, moved_starts_at, tdjs)
+    values ('33333333-3333-3333-3333-333333333333', date '2026-08-25', 'altered',
+            timestamptz '2026-08-26 21:00+02', array['Paola Ruiz'])$$);
+
+insert into public.event_exceptions (event_id, occurrence_date, kind, tdjs)
+values ('33333333-3333-3333-3333-333333333333', date '2026-08-25', 'altered',
+        array['Paola Ruiz']);
+select check_eq('one date can name its own tDJ',
+  (select array_to_string(tdjs, ', ') from public.event_exceptions
+    where occurrence_date = date '2026-08-25'), 'Paola Ruiz');
+
+-- THE HALF THAT REACHES A READER. A column on the table and not in the view
+-- builds a site with no error that never shows the field; fetch-content asks
+-- the view for `select=*` and would simply never see it.
+select check_eq('and the public view carries it',
+  (select array_to_string(tdjs, ', ') from public.event_exceptions_public
+    where occurrence_date = date '2026-08-25'), 'Paola Ruiz');
+
+-- Empty is the common case and must cost nothing: every exception written
+-- before today has it, and `not null default '{}'` is what let this column be
+-- added to a live table without touching a single existing row.
+select check_eq('an ordinary exception has an empty tDJ list, not null',
+  (select coalesce(cardinality(tdjs)::text, 'NULL') from public.event_exceptions
+    where occurrence_date = date '2026-08-18'), '0');
+
 delete from public.events where id = '33333333-3333-3333-3333-333333333333';
 select check_eq('exceptions cascade with the event',
   (select count(*)::text from public.event_exceptions), '0');
@@ -476,12 +512,24 @@ select check_eq('authenticated can call exactly the intended functions',
 -- computed entirely FROM the three public views, so it discloses nothing anon
 -- could not already read row by row, and it is a view rather than an RPC
 -- precisely so no execute grant has to be carved out of the sweep above.
-select check_eq('anon holds SELECT on the three public views + content_checksum, nothing else',
+-- moderation_pulse is the FIFTH, from 20261214120000. A count of pending
+-- events and the newest of their created_at, no row of any kind -- the
+-- poller needs it because content_checksum is computed over the
+-- approved-only _public views and is blind to the queue.
+--
+-- THIS LINE WAS MISSED ON 2026-12-14 and the suite was red for an afternoon.
+-- The anon surface is written down TWICE -- here and in grants_check.sql
+-- check 1 -- and only the second was updated, because grants_check runs
+-- against dev and prod while this file needs Docker, and Docker was off that
+-- morning. The hosted half went green on the push and said nothing about
+-- this one. Two copies of one expectation, and the cheap one to run is not
+-- the one that covers the local stack.
+select check_eq('anon holds SELECT on the four public views + content_checksum, nothing else',
   (select coalesce(string_agg(distinct table_name || ':' || privilege_type, ' '
                               order by table_name || ':' || privilege_type), 'none')
      from information_schema.role_table_grants
     where grantee = 'anon' and table_schema = 'public'),
-  'content_checksum:SELECT event_exceptions_public:SELECT events_public:SELECT organizers_public:SELECT');
+  'content_checksum:SELECT event_exceptions_public:SELECT events_public:SELECT moderation_pulse:SELECT organizers_public:SELECT');
 
 \echo ''
 \echo 'ALL SCHEMA TESTS PASSED'

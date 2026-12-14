@@ -306,8 +306,65 @@ now means "check they meant to, and tell them about the field" rather than
 "this is about to enter git forever", which stopped being true when
 `data/snapshot.json` left the index on 2026-09-17.
 
-**`exceptions`** — `event_id`, `occurrence_date`, `kind` (cancelled/moved),
-`note`, `moved_starts_at`
+**`exceptions`** — `event_id`, `occurrence_date`, `kind`
+(cancelled/moved/**altered**), `note`, `moved_starts_at`, **`tdjs`** (array)
+
+**`altered` and `tdjs` joined on 2026-12-14** (`20261214130000` and
+`20261214140000`, two files because PostgreSQL refuses to USE an enum value in
+the transaction that added it and each migration runs in one). They answer the
+most common variation a milonga has: a guest DJ on one date of a series. Until
+then `events.tdjs` was one value for the whole series and the only place for
+that was the description, where nothing can read it.
+
+**EMPTY MEANS INHERIT; a value REPLACES.** Decided by the maintainer. There is
+deliberately no way to say "nobody plays tonight" while the series has a tDJ —
+the same shape as `duration_minutes`, where leaving the field empty is itself
+the answer. `occurrence()` in `src/lib/occurrences.js` resolves it ONCE, so
+every template reads `o.tdjs` and none of them carries the fallback.
+
+**`altered` exists so a tDJ change is not filed as `moved`.** The constraint is
+`(kind = 'moved') = (moved_starts_at is not null)`, so without a third value a
+date whose only change is its DJ would be recorded as moved to the time it was
+always at — and the page would say **déplacée** and emit `previousStartDate`,
+publishing a reschedule that never happened. That is exactly why per-day
+DURATION was refused this table in October; the same trap, avoided this time by
+paying for one enum value.
+
+**An enum, where `formats` abandoned its own.** Not an inconsistency: `formats`
+is an open vocabulary that grows whenever the agenda meets a new kind of
+evening, while `kind` enumerates the three things that can happen to a date.
+Each is read by name in `occurrences.js` and renders differently, so a fourth
+would be a code change however the column is typed.
+
+`event_exceptions_altered_says_something` refuses an `altered` row carrying
+neither a tDJ nor a note — a row with nothing to say, which would still cost a
+pass through the moderation queue, since the trigger flags the parent on any
+write. A separate named constraint, so reverting is one `drop constraint`.
+
+**No column-level grant was needed**, unlike every content column on `events`:
+`20260828190100` grants `authenticated` select/insert/update/delete on
+`event_exceptions` at TABLE level. And `event_exceptions_flag_parent()` needed
+nothing either — it fires on any row change without comparing columns, so it
+cannot fall into the trap `payment_methods` fell into. Both checked, not
+assumed.
+
+**WHERE A READER ACTUALLY SEES IT, measured rather than hoped:**
+
+    agenda row        a date inside the seven-day window shows ITS tDJ
+    card              the date the card advertises, so a guest on the next
+                      occurrence is named rather than hidden behind the usual
+    event page        « — tDJ : Marco Lenzi » on that date's line only, and
+                      nothing on the dates that inherit
+    schema.org        each occurrence node carries its own `performer`
+    beyond 7 days     THE EVENT PAGE AND NOWHERE ELSE — see the note under
+                      `sections()` below
+
+**The editor's Exceptions section became `datesSection()`**, a grid of every
+date of the series over six months: one row per date, with état, heure, tDJ and
+note. It REPLACES the old list rather than sitting beside it, because the key
+is `(event_id, occurrence_date)` — one row per date — and two interfaces
+writing that row would let an organizer cancel a date in one and give it a DJ
+in the other. Each row saves itself on change, and clearing a row deletes it.
 
 ## Key files
 
@@ -448,6 +505,30 @@ leave it out of git: nothing in one should need a secret to be useful.
   contains ONLY a cancellation, so the first thing a visitor reads is something
   that is not happening. That inverts as soon as there are real one-off events.
   Judge the balance again at twenty, not at two.
+
+  **`sections()` NO LONGER FEEDS THE SITE, and the promise above went with
+  it.** `horizon()` replaced it — its own comment says so — and `loadAgenda()`
+  calls `horizon()`. The two do not behave the same: horizon's rule is that an
+  event with ANY date inside the seven-day window is already shown there, and
+  a weekly milonga always has one, so it never earns a card and **its
+  exceptional dates beyond the window appear nowhere at all**.
+
+  Measured 2026-12-14 on the fixture, which has carried a cancelled date and a
+  moved one the whole time: **zero stamps on the home page**. So the sentence
+  in capitals above has been false of the shipped site since horizon() landed,
+  and nothing said so.
+
+  A fourth list was written that restored it — a « Changements » section
+  carrying every exceptional date past the window — and **the maintainer
+  declined it on sight**, 2026-12-14. It was removed whole, plumbing included,
+  rather than left as an output nobody consumes. The consequence is therefore
+  chosen rather than inherited: **an exceptional date more than seven days out
+  — a cancellation, a move, or a guest tDJ — is visible on the event page and
+  nowhere else.** `editor/public/aide/` says so to organizers in those words.
+
+  The paragraphs above are kept because they are still the right argument for
+  collapsing a series into one row. Only the claim about where a cancellation
+  lands has expired.
 
 - **One duration per event, and leaving it empty is an answer.** Decided
   2026-10-02. `duration_minutes` is a single column, so a multi-day workshop
@@ -641,6 +722,23 @@ leave it out of git: nothing in one should need a secret to be useful.
    Digest moved, count unchanged, nothing in the content touched — the
    signature exactly as described, and predicted before the push rather than
    explained after it.
+
+   **A THIRD CASE SHARPENS THE RULE, 2026-12-14.** `20261214140000` added
+   `tdjs` to `event_exceptions_public` — a column appended to a public view,
+   which by the paragraph above should move the digest. It did not, on either
+   project, and that is correct: the digest is `string_agg` over each view's
+   row TEXT, and **both projects hold ZERO exceptions**, so that term is
+   already the empty string and a new column cannot change it.
+
+   So the question is not "did this touch a public view", and not "does that
+   view have rows" either. It is: **does this change the TEXT of the rows that
+   term actually produces.** No rows, no text, no movement — whatever the
+   schema did.
+
+   Recorded because the migration's own header got it half wrong: it predicted
+   correctly for production and then said dev "has rows" and should move. Dev
+   has three events and no exceptions at all. The file is applied and is
+   therefore not edited; this is the correction.
 10. **`public/_redirects` is generated and gitignored.** It comes from
    `events.legacy_slugs` via `scripts/fetch-content.mjs` on every build. Do not
    edit it and do not commit it: the copy on disk is output. It was hand-written
@@ -1876,12 +1974,29 @@ were editing the live agenda.
 Verification:
 
 ```
-./scripts/test-schema.sh          # 160 in-database assertions, local only
+./scripts/test-schema.sh          # 165 in-database assertions, local only
 ./scripts/create-test-users.sh    # test accounts (local only, deletes/recreates)
 ./scripts/prove-rls.sh            # 44 HTTP proofs with the anon key
 ```
 
-**160 MEASURED on 2026-12-11**, when `20261211120000` added one: 160 `ok`
+**165 MEASURED on 2026-12-14**, when the per-date tDJ added five: 165 `ok`
+lines out of a passing run and 165 static calls, the two readings agreeing.
+That run also caught a regression nobody else would have: **the anon surface
+is written down TWICE** — here in `schema_tests.sql` and in
+`grants_check.sql` check 1 — and `moderation_pulse` had been added to the
+second only, because grants_check runs against dev and prod while this file
+needs Docker, and Docker was off that morning. The hosted half went green on
+the push and said nothing. The cheap check to run is not the one that covers
+the local stack.
+
+**AND prove-rls.sh RAN 25 OF ITS 44 BEFORE THE CREDENTIALS WERE SET**, which
+is the 2026-12-08 lesson arriving again in a friendlier form: it prints
+`(logged-in proofs skipped: …)` and then `25 passed, 0 failed`, and a reader
+in a hurry sees only the second line. The nineteen it skips are every proof
+that writes as a real editor. Set `EDITOR_EMAIL` / `EDITOR_PASSWORD` from
+`create-test-users.sh` and it is 44.
+
+**160 was MEASURED on 2026-12-11**, when `20261211120000` added one: 160 `ok`
 lines out of a passing run and 160 static calls. That run also applied every
 migration from scratch through `supabase db reset`, which is the cheapest
 proof a new migration's SQL is valid at all — worth doing before the commit

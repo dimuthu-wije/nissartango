@@ -115,12 +115,17 @@ test("the guide's \u00ab deux temps \u00bb is the code's gate, not a convention"
   // the event existing, which it has to be: an exception row is keyed by
   // event_id and the database assigns none until the insert.
   //
+  // The section was renamed datesSection() on 2026-12-14, when it became a
+  // grid of every date rather than a list of exceptions. The gate is the
+  // same gate and the guide's sentence is still load-bearing; only the name
+  // this test matches on moved.
+  //
   // If that gate ever goes, the guide does not become merely out of date. It
   // keeps telling people to save and reopen when they no longer need to, which
   // is advice they can follow forever without discovering it is wrong.
   assert.match(EVENT_JS,
-    /if \(existing\) frag\.appendChild\(exceptionsSection\(/,
-    'the Exceptions section is no longer gated on the event existing — '
+    /if \(existing\) frag\.appendChild\(datesSection\(/,
+    'the dates section is no longer gated on the event existing — '
     + 'the guide still says it is always two passes');
   assert.ok(fold(AIDE).includes('en deux temps'),
     'the guide no longer warns that an exception is a second pass');

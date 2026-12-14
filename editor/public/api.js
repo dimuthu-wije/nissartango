@@ -195,7 +195,7 @@ export const WRITABLE = [
   'cancelled_at', 'cancellation_note', 'payment_methods', 'formats', 'extra_dates',
 ];
 
-async function write(method, path, body) {
+async function write(method, path, body, prefer = '') {
   return send((s) => fetch(`${REST}/${path}`, {
     method,
     headers: headers(s, {
@@ -204,7 +204,7 @@ async function write(method, path, body) {
       // the page has to guess what the database actually stored -- which
       // matters here, because triggers derive the slug and defaults fill in
       // columns the form never sent.
-      Prefer: 'return=representation',
+      Prefer: `return=representation${prefer ? `,${prefer}` : ''}`,
     }),
     body: JSON.stringify(body),
   }));
@@ -283,10 +283,24 @@ async function del(path) {
 }
 
 export const listExceptions = (eventId) =>
-  select('event_exceptions?select=occurrence_date,kind,note,moved_starts_at' +
+  select('event_exceptions?select=occurrence_date,kind,note,moved_starts_at,tdjs' +
          `&event_id=eq.${encodeURIComponent(eventId)}&order=occurrence_date.asc`);
 
-export const addException = (row) => write('POST', 'event_exceptions', row);
+/**
+ * Write one date's row whether or not it already exists.
+ *
+ * ONE CALL AND NOT read-then-insert-or-patch, because the pair that decides
+ * which branch to take is the PRIMARY KEY: `resolution=merge-duplicates`
+ * makes PostgREST issue an upsert on (event_id, occurrence_date) and the
+ * database settles it. The alternative races with itself -- two tabs, or one
+ * impatient hand -- and loses with a 409 nobody can act on.
+ *
+ * The grid above it writes a whole row each time rather than a patch, which
+ * is why merge-duplicates is safe here: there is no field it could leave
+ * behind from a previous version of the row.
+ */
+export const upsertException = (row) =>
+  write('POST', 'event_exceptions', row, 'resolution=merge-duplicates');
 
 /**
  * Keyed by (event_id, occurrence_date) -- the pair content.config.ts also uses
