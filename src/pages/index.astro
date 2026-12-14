@@ -593,7 +593,41 @@ const title = 'Nissartango — Agenda du tango à Nice';
   .card {
     display: grid; grid-template-columns: 1fr; gap: var(--space-16);
   }
-  .card.has-flyer { grid-template-columns: 1fr minmax(0, 8.5rem); }
+  /* THE FLYER IS ON THE LEFT, from 2026-12-14, and it was on the right until
+     an organizer's first two real events showed why that cannot work.
+
+     A card with a flyer sits in a row beside a card without one. With the
+     media in the RIGHT column it lands against the card NEXT to it, and the
+     text column is `1fr` -- so the 16px gutter it was given separates it from
+     an empty box, not from words. Measured on the deployed page, at 1280px,
+     with the spectacle on the left and the milonga on the right:
+
+         ink of its own card ends      376
+         the flyer                     481 - 617
+         the next card's text begins   649
+
+         to its own text   105px        to the other card   32px
+
+     Three times closer to the wrong event, and every reader who looked read
+     it as the milonga's poster. Measuring the text BOX said 16 against 32 and
+     was reassuring and wrong; the box is `1fr` and the ink stops long before
+     its right edge.
+
+     Left also puts it in reading order -- image, then the title it belongs
+     to -- which is how the rest of this page works.
+
+     WHAT THIS DOES NOT FIX, said plainly rather than discovered later: the
+     card on the RIGHT of a row now has its flyer against the LEFT card's
+     text. The ambiguity moves rather than disappearing, and the thing that
+     would remove it is a wider gutter between cards. Chosen by the maintainer
+     on 2026-12-14, told. */
+  .card.has-flyer { grid-template-columns: minmax(0, 8.5rem) 1fr; }
+  /* `order` and not grid-column: the narrow breakpoint below collapses this
+     to one column and interleaves the flyer among the text's children with
+     `order: 2`, which overrides this. An explicit grid-column would have
+     survived into that layout and put the image in a column that no longer
+     exists. */
+  .card.has-flyer .card-media { order: -1; }
   .card-media img {
     display: block; width: 100%; aspect-ratio: 1;
     object-fit: cover; border-radius: var(--radius-media);
@@ -713,8 +747,23 @@ const title = 'Nissartango — Agenda du tango à Nice';
     .card.has-flyer .type       { order: 1; }
     .card.has-flyer .card-media { order: 2; }
     .card.has-flyer h3          { order: 3; margin: 0; }
-    .card.has-flyer .card-where { order: 4; }
-    .card.has-flyer .card-when  { order: 5; margin-top: 0; }
+    /* .card-who HAD NO ORDER until 2026-12-14, and an item without one is
+       order 0 -- so the tDJ line would have been placed BEFORE the kicker,
+       at the very top of the card, above the thing that says what kind of
+       event it is.
+
+       Nobody had seen it because it needs an event carrying a flyer AND a
+       tDJ, on a phone. The two live events split them: the spectacle has the
+       flyer, the milonga has the tDJ. The first event with both would have
+       triggered it.
+
+       Its place is here, between the title and the venue, which is where it
+       sits in the DOM and in the wide layout. Adding it renumbers the two
+       below rather than squeezing in beside them: consecutive integers are
+       what makes the next insertion obvious. */
+    .card.has-flyer .card-who   { order: 4; }
+    .card.has-flyer .card-where { order: 5; }
+    .card.has-flyer .card-when  { order: 6; margin-top: 0; }
 
     /* ONE GAP WAS DOING TWO JOBS. The 12px above separates the flyer from the
        words AND every line of text from the next, because `order` interleaves
